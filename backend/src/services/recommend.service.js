@@ -11,9 +11,12 @@ const LAYER_TARGETS = {
   summer: { top: [1, 1], bottom: [1, 1], shoes: [1, 1], accessory: [0, 1] },
 }
 
-const matches = (g, season, occasion) =>
-  (g.season === season || g.season === 'all') &&
-  (g.occasion === occasion || g.occasion === 'all')
+// 筛选值为 'all' 表示「不限」，匹配所有；否则匹配目标值或百搭('all')衣服
+const matches = (g, season, occasion) => {
+  const seasonOk = season === 'all' || g.season === season || g.season === 'all'
+  const occasionOk = occasion === 'all' || g.occasion === occasion || g.occasion === 'all'
+  return seasonOk && occasionOk
+}
 
 // 颜色协调：加入候选后非中性主色不超过 3 种
 const colorOk = (chosen, candidate) => {

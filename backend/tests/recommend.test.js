@@ -69,6 +69,13 @@ describe('推荐规则引擎', () => {
     }
   })
 
+  it('筛选项为 all 表示不限：匹配所有场合/季节的衣物', () => {
+    const onlyWork = [g(1, 'top', 'white', 'winter', 'work', 'regular')]
+    const outfits = recommend(onlyWork, { season: 'all', occasion: 'all', count: 1 })
+    expect(outfits.length).toBe(1)
+    expect(outfits[0].items.some((i) => i.garment_id === 1)).toBe(true)
+  })
+
   it('返回数量不超过 count，且结果去重', () => {
     const outfits = recommend(wardrobe, { season: 'winter', occasion: 'work', count: 3 })
     expect(outfits.length).toBeLessThanOrEqual(3)
