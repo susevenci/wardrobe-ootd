@@ -1,7 +1,9 @@
 // 路由汇总：各阶段在此挂载
 import { mountAuthRoutes } from './auth.routes.js'
+import { mountGarmentRoutes } from './garment.routes.js'
 
-export function mountRoutes(app, repo) {
+export function mountRoutes(app, repo, saveImage) {
   mountAuthRoutes(app, repo)
-  // 后续阶段：garments / outfits / recommendations
+  mountGarmentRoutes(app, repo, saveImage)
+  // 后续阶段：outfits / recommendations
 }

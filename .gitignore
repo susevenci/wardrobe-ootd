@@ -39,3 +39,5 @@ pnpm-debug.log*
 .eslintcache
 *.tsbuildinfo
 *.timestamp-*-*.mjs
+.vitest-cache/
+**/.vitest-cache/

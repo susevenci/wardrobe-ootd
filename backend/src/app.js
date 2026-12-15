@@ -5,7 +5,7 @@ import { errorHandler } from './middlewares/error.js'
 import { createRepository } from './repositories/index.js'
 import { mountRoutes } from './routes/index.js'
 
-export function createApp({ repository } = {}) {
+export function createApp({ repository, saveImage } = {}) {
   const app = express()
   const repo = repository || createRepository()
 
@@ -17,8 +17,8 @@ export function createApp({ repository } = {}) {
     res.json({ code: 0, message: 'ok', data: { status: 'up' } })
   })
 
-  // 业务路由（注入仓储）
-  mountRoutes(app, repo)
+  // 业务路由（注入仓储与图片落盘器）
+  mountRoutes(app, repo, saveImage)
 
   // 静态图片
   app.use('/uploads', express.static('uploads'))
