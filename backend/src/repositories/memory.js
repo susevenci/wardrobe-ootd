@@ -41,6 +41,10 @@ export function createMemoryRepository() {
     async findGarment(garmentId) {
       return clone(state.garments.find((g) => g.id === garmentId))
     },
+    async findGarmentsByIds(ids) {
+      const set = new Set(ids)
+      return state.garments.filter((g) => set.has(g.id)).map(clone)
+    },
     async updateGarment(garmentId, userId, patch) {
       const g = state.garments.find((x) => x.id === garmentId && x.user_id === userId)
       if (!g) return null

@@ -44,6 +44,11 @@ export function createMysqlRepository() {
       const rows = await query('SELECT * FROM garments WHERE id = ?', [garmentId])
       return rows[0] || null
     },
+    async findGarmentsByIds(ids) {
+      if (!ids.length) return []
+      const placeholders = ids.map(() => '?').join(',')
+      return query(`SELECT * FROM garments WHERE id IN (${placeholders})`, ids)
+    },
     async updateGarment(garmentId, userId, patch) {
       const fields = []
       const values = []
