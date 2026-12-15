@@ -31,6 +31,13 @@ onMounted(async () => {
     if (route.query.load) {
       const loaded = await outfitsApi.get(route.query.load)
       applyOutfit(loaded.data)
+    } else if (route.query.fromRecommend) {
+      const raw = sessionStorage.getItem('wardrobe_pending_outfit')
+      if (raw) {
+        const outfit = JSON.parse(raw)
+        board.value = deserialize(outfit.items)
+        sessionStorage.removeItem('wardrobe_pending_outfit')
+      }
     }
   } catch (e) {
     error.value = e.message

@@ -6,6 +6,7 @@ import RegisterView from '@/views/RegisterView.vue'
 import WardrobeView from '@/views/WardrobeView.vue'
 import OutfitView from '@/views/OutfitView.vue'
 import OutfitListView from '@/views/OutfitListView.vue'
+import RecommendView from '@/views/RecommendView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -16,6 +17,7 @@ const router = createRouter({
     { path: '/wardrobe', name: 'wardrobe', component: WardrobeView, meta: { requiresAuth: true } },
     { path: '/outfit', name: 'outfit', component: OutfitView, meta: { requiresAuth: true } },
     { path: '/outfits', name: 'outfits', component: OutfitListView, meta: { requiresAuth: true } },
+    { path: '/recommend', name: 'recommend', component: RecommendView, meta: { requiresAuth: true } },
   ],
 })
 

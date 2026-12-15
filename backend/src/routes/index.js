@@ -2,10 +2,11 @@
 import { mountAuthRoutes } from './auth.routes.js'
 import { mountGarmentRoutes } from './garment.routes.js'
 import { mountOutfitRoutes } from './outfit.routes.js'
+import { mountRecommendRoutes } from './recommend.routes.js'
 
 export function mountRoutes(app, repo, saveImage) {
   mountAuthRoutes(app, repo)
   mountGarmentRoutes(app, repo, saveImage)
   mountOutfitRoutes(app, repo)
-  // 后续阶段：recommendations
+  mountRecommendRoutes(app, repo)
 }

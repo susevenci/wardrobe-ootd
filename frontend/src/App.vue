@@ -25,6 +25,7 @@ function logout() {
         <template v-if="loggedIn">
           <router-link to="/wardrobe">我的衣柜</router-link>
           <router-link to="/outfit">搭配板</router-link>
+          <router-link to="/recommend">今日推荐</router-link>
           <router-link to="/outfits">我的搭配</router-link>
           <button class="link-btn" @click="logout">退出</button>
         </template>
