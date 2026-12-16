@@ -93,6 +93,7 @@ function makeRow(file) {
     edited: { name: false, slot: false, color: false, season: false, occasion: false, layer: false },
     _estimating: null,
     _aiDone: false,
+    _frozen: false,
   })
 }
 
@@ -158,12 +159,15 @@ function runAiQueue() {
 async function recognizeRow(row) {
   if (row._aiDone) return
   row._aiDone = true
+  if (row._frozen) return
   row.status = 'ai-pending'
+  const settleGuard = () => row._frozen || row.status === 'saved' || row.status === 'saving'
   try {
     await row._estimating
     const fd = new FormData()
     fd.append('image', row.file, row.file.name || 'image.jpg')
     const res = await aiApi.recognize(fd)
+    if (settleGuard()) return
     const data = res?.data || {}
     for (const field of FIELDS) {
       if (data[field] !== undefined && data[field] !== '' && !row.edited[field]) {
@@ -174,6 +178,7 @@ async function recognizeRow(row) {
     row.status = 'ai'
     row.error = ''
   } catch (e) {
+    if (settleGuard()) return
     row.status = 'ai-failed'
     row.error = e.message || ''
   }
@@ -233,6 +238,7 @@ async function save() {
       try {
         await row._estimating
       } catch { /* ignore */ }
+      row._frozen = true
       row.status = 'saving'
       row.error = ''
       try {

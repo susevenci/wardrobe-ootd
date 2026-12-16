@@ -127,6 +127,28 @@ describe('GarmentBatchForm 批量添加审核台', () => {
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })
 
+  it('AI 识别未返回时先保存，迟到结果不覆盖已保存行', async () => {
+    aiApi.getSettings.mockResolvedValue({ data: { enabled: true } })
+    let resolveRecognize
+    aiApi.recognize.mockImplementation(() => new Promise((res) => { resolveRecognize = res }))
+    const wrapper = mount(GarmentBatchForm)
+    await flushPromises()
+    await pickFiles(wrapper, [new File(['a'], 'a.png', { type: 'image/png' })])
+    expect(wrapper.find('.batch-row').text()).toContain('AI 识别中')
+
+    await findButton(wrapper, '全部保存').trigger('click')
+    await flushPromises()
+    expect(garmentsApi.create).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+
+    resolveRecognize({ data: { name: 'AI名称', slot: 'bottom', color: 'red', season: 'winter', occasion: 'work', layer: 'outer' } })
+    await flushPromises()
+    const row = wrapper.find('.batch-row')
+    expect(row.text()).toContain('已保存')
+    expect(row.find('input[type="text"]').element.value).toBe('估算-a.png')
+    expect(row.find('[data-field="slot"]').element.value).toBe('top')
+  })
+
   it('AI 已配置时显示开关并对新行调用识别覆盖估算值', async () => {
     aiApi.getSettings.mockResolvedValue({ data: { enabled: true } })
     aiApi.recognize.mockResolvedValue({
