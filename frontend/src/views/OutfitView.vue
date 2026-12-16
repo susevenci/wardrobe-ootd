@@ -8,7 +8,7 @@ import OutfitBoard from '@/components/OutfitBoard.vue'
 import {
   emptyBoard, addToSlot, removeFromSlot, moveInSlot, serialize, deserialize, countItems,
 } from '@/utils/outfit-board'
-import { SEASONS, OCCASIONS, SLOTS, COLOR_LABELS } from '@/constants'
+import { SEASONS, OCCASIONS } from '@/constants'
 
 const route = useRoute()
 const router = useRouter()
@@ -103,7 +103,7 @@ async function save() {
     <div class="head">
       <div>
         <h1>{{ editingId ? '编辑搭配' : '搭配板' }}</h1>
-        <p class="sub">点击左侧衣物加入对应部位，在层栈中调整叠穿顺序（数字越大越靠外）</p>
+        <p class="sub">点击左侧衣物加入对应部位；卡组可滑动或滚轮查看各层，点「展开」看叠穿顺序</p>
       </div>
       <router-link to="/outfits" class="ghost btn-link">我的搭配</router-link>
     </div>
@@ -157,7 +157,7 @@ h1 { font-size: 28px; margin: 0 0 6px; }
 .sub { color: var(--muted); font-size: 13px; margin: 0; }
 .btn-link { display: inline-block; }
 .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-.picker, .builder { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.picker, .builder { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
 .picker h2 { font-size: 16px; margin: 0 0 14px; }
 .picker h2 span { color: var(--muted); font-weight: 400; font-size: 13px; }
 .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; max-height: 560px; overflow: auto; }
