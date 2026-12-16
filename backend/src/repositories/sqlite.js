@@ -157,6 +157,28 @@ export function createSqliteRepository(dbPath = config.db.sqlitePath) {
                   sort_order ASC, id ASC`,
         [outfitId]
       )
+    },
+
+    // ---- ai_settings ----
+    async getAiSetting(userId) {
+      return get('SELECT * FROM ai_settings WHERE user_id = ?', [userId])
+    },
+    async saveAiSetting(userId, { base_url, api_key, model }) {
+      run(
+        `INSERT INTO ai_settings (user_id, base_url, api_key, model, updated_at)
+         VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+         ON CONFLICT(user_id) DO UPDATE SET
+           base_url = excluded.base_url,
+           api_key = excluded.api_key,
+           model = excluded.model,
+           updated_at = excluded.updated_at`,
+        [userId, base_url, api_key, model]
+      )
+      return get('SELECT * FROM ai_settings WHERE user_id = ?', [userId])
+    },
+    async deleteAiSetting(userId) {
+      const r = run('DELETE FROM ai_settings WHERE user_id = ?', [userId])
+      return Number(r.changes)
     }
   }
 }

@@ -134,6 +134,24 @@ export function createMysqlRepository() {
         `SELECT * FROM outfit_items WHERE outfit_id = ? ORDER BY ${SLOT_ORDER}, sort_order`,
         [outfitId]
       )
+    },
+
+    // ---- ai_settings ----
+    async getAiSetting(userId) {
+      const rows = await query('SELECT * FROM ai_settings WHERE user_id = ?', [userId])
+      return rows[0] || null
+    },
+    async saveAiSetting(userId, { base_url, api_key, model }) {
+      await query(
+        `INSERT INTO ai_settings (user_id, base_url, api_key, model) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE base_url = VALUES(base_url), api_key = VALUES(api_key), model = VALUES(model)`,
+        [userId, base_url, api_key, model]
+      )
+      return this.getAiSetting(userId)
+    },
+    async deleteAiSetting(userId) {
+      const result = await query('DELETE FROM ai_settings WHERE user_id = ?', [userId])
+      return result.affectedRows
     }
   }
 }

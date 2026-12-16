@@ -53,4 +53,13 @@ CREATE TABLE IF NOT EXISTS outfit_items (
   INDEX idx_items_order (outfit_id, slot, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS ai_settings (
+  user_id INT NOT NULL PRIMARY KEY,
+  base_url VARCHAR(255) NOT NULL,
+  api_key VARCHAR(255) NOT NULL,
+  model VARCHAR(100) NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ai_settings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 演示账号：demo@example.com / demo1234（密码为 bcrypt 哈希，由 npm run seed 生成）
