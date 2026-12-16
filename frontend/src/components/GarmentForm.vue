@@ -1,6 +1,9 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { garmentsApi } from '@/api/garments'
+import { aiApi } from '@/api/ai'
+import { estimateGarment } from '@/utils/garment-estimate'
+import { compressImageFile } from '@/utils/image-compress'
 import { SLOTS, SEASONS, OCCASIONS, LAYERS, COLORS, COLOR_LABELS } from '@/constants'
 import { resolveImageUrl } from '@/utils/image'
 
@@ -8,6 +11,8 @@ const props = defineProps({
   garment: { type: Object, default: null },
 })
 const emit = defineEmits(['saved', 'cancel'])
+
+const FIELDS = ['name', 'slot', 'color', 'season', 'occasion', 'layer']
 
 const empty = () => ({
   name: '', slot: 'top', color: 'white', season: 'all', occasion: 'all', layer: 'na',
@@ -18,6 +23,14 @@ const image = ref(null)
 const preview = ref('')
 const error = ref('')
 const loading = ref(false)
+const touched = reactive({ name: false, slot: false, color: false, season: false, occasion: false, layer: false })
+const aiEnabled = ref(false)
+const aiBusy = ref(false)
+const aiMsg = ref('')
+
+function resetTouched() {
+  for (const f of FIELDS) touched[f] = false
+}
 
 watch(
   () => props.garment,
@@ -27,15 +40,69 @@ watch(
       : empty()
     preview.value = resolveImageUrl(g?.image_url)
     image.value = null
+    error.value = ''
+    aiMsg.value = ''
+    resetTouched()
   },
   { immediate: true },
 )
 
-function onImageChange(e) {
+onMounted(async () => {
+  try {
+    const res = await aiApi.getSettings()
+    aiEnabled.value = Boolean(res?.data?.enabled)
+  } catch {
+    aiEnabled.value = false
+  }
+})
+
+async function onImageChange(e) {
   const file = e.target.files[0]
   if (!file) return
-  image.value = file
-  preview.value = URL.createObjectURL(file)
+  if (typeof URL.createObjectURL === 'function') preview.value = URL.createObjectURL(file)
+  const compressed = await compressImageFile(file).catch(() => file)
+  image.value = compressed
+  if (!props.garment) await autoEstimate(compressed)
+}
+
+async function autoEstimate(file) {
+  try {
+    const est = await estimateGarment(file)
+    const f = form.value
+    if (!touched.name) f.name = est.name
+    if (!touched.slot) f.slot = est.slot
+    if (!touched.color) f.color = est.color
+    if (!touched.season) f.season = est.season
+    if (!touched.occasion) f.occasion = est.occasion
+    if (!touched.layer) f.layer = est.layer
+  } catch {
+    // 估算失败不影响手动填写
+  }
+}
+
+async function recognize() {
+  if (!image.value || aiBusy.value) return
+  aiBusy.value = true
+  aiMsg.value = ''
+  error.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('image', image.value, image.value.name || 'image.jpg')
+    const res = await aiApi.recognize(fd)
+    const data = res?.data || {}
+    const f = form.value
+    for (const field of FIELDS) {
+      if (data[field] !== undefined && data[field] !== '') {
+        f[field] = data[field]
+        touched[field] = true
+      }
+    }
+    aiMsg.value = '已用 AI 填好标签'
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    aiBusy.value = false
+  }
 }
 
 async function submit() {
@@ -53,7 +120,7 @@ async function submit() {
     fd.append('season', form.value.season)
     fd.append('occasion', form.value.occasion)
     fd.append('layer', form.value.layer)
-    if (image.value) fd.append('image', image.value)
+    if (image.value) fd.append('image', image.value, image.value.name || 'image.jpg')
     if (props.garment) {
       await garmentsApi.update(props.garment.id, fd)
     } else {
@@ -75,39 +142,49 @@ async function submit() {
         <span v-if="!preview">+ 上传图片</span>
         <input type="file" accept="image/*" @change="onImageChange" hidden>
       </label>
-      <p class="tip">点击更换图片（≤5MB）</p>
+      <p class="tip">点击更换图片（≤5MB），会自动估算标签</p>
+      <button
+        v-if="aiEnabled && image"
+        type="button"
+        class="ai-btn"
+        :disabled="aiBusy"
+        @click="recognize"
+      >
+        {{ aiBusy ? 'AI 识别中…' : 'AI 识别标签' }}
+      </button>
+      <p v-if="aiMsg" class="ai-msg">{{ aiMsg }}</p>
     </div>
 
     <div class="fields">
       <label>名称
-        <input v-model="form.name" type="text" placeholder="如：灰色针织开衫" required>
+        <input v-model="form.name" type="text" placeholder="如：灰色针织开衫" required @input="touched.name = true">
       </label>
       <div class="row">
         <label>部位
-          <select v-model="form.slot">
+          <select v-model="form.slot" @change="touched.slot = true">
             <option v-for="s in SLOTS" :key="s.value" :value="s.value">{{ s.label }}</option>
           </select>
         </label>
         <label>颜色
-          <select v-model="form.color">
+          <select v-model="form.color" @change="touched.color = true">
             <option v-for="c in COLORS" :key="c" :value="c">{{ COLOR_LABELS[c] }}</option>
           </select>
         </label>
       </div>
       <div class="row">
         <label>季节
-          <select v-model="form.season">
+          <select v-model="form.season" @change="touched.season = true">
             <option v-for="s in SEASONS" :key="s.value" :value="s.value">{{ s.label }}</option>
           </select>
         </label>
         <label>场合
-          <select v-model="form.occasion">
+          <select v-model="form.occasion" @change="touched.occasion = true">
             <option v-for="o in OCCASIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
         </label>
       </div>
       <label>层级标签（用于智能推荐叠穿）
-        <select v-model="form.layer">
+        <select v-model="form.layer" @change="touched.layer = true">
           <option v-for="l in LAYERS" :key="l.value" :value="l.value">{{ l.label }}</option>
         </select>
       </label>
@@ -129,6 +206,12 @@ async function submit() {
   border-radius: 14px; color: var(--brand); font-size: 14px;
 }
 .tip { font-size: 12px; color: var(--muted); }
+.ai-btn {
+  width: 100%; border: 0; border-radius: 9px; padding: 8px 10px; font-size: 13px; font-weight: 600;
+  background: var(--brand-soft); color: var(--brand);
+}
+.ai-btn:disabled { opacity: 0.6; }
+.ai-msg { font-size: 12px; color: #3a6b45; margin: 6px 0 0; }
 .fields label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
 .fields input, .fields select {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px;

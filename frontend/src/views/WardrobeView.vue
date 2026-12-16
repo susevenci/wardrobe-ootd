@@ -3,6 +3,7 @@ import { ref, reactive, watch, onMounted } from 'vue'
 import { garmentsApi } from '@/api/garments'
 import GarmentCard from '@/components/GarmentCard.vue'
 import GarmentForm from '@/components/GarmentForm.vue'
+import GarmentBatchForm from '@/components/GarmentBatchForm.vue'
 import { SLOTS, SEASONS, OCCASIONS } from '@/constants'
 
 const garments = ref([])
@@ -15,6 +16,7 @@ const error = ref('')
 const filters = reactive({ slot: '', season: '', occasion: '', keyword: '' })
 const showForm = ref(false)
 const editing = ref(null)
+const showBatch = ref(false)
 
 async function load() {
   loading.value = true
@@ -58,6 +60,20 @@ function onSaved() {
   load()
 }
 
+function openBatch() {
+  showForm.value = false
+  editing.value = null
+  showBatch.value = true
+}
+function closeBatch() {
+  showBatch.value = false
+}
+function onBatchSaved() {
+  closeBatch()
+  page.value = 1
+  load()
+}
+
 async function remove(g) {
   if (!confirm(`确定删除「${g.name}」吗？`)) return
   try {
@@ -84,7 +100,10 @@ function changePage(delta) {
         <h1>我的衣柜</h1>
         <p class="sub">共 {{ total }} 件衣物 · 第 {{ page }} / {{ Math.max(1, Math.ceil(total / pageSize)) }} 页</p>
       </div>
-      <button class="primary" @click="openCreate">+ 添加衣服</button>
+      <div class="head-actions">
+        <button class="primary" @click="openCreate">+ 添加衣服</button>
+        <button class="ghost" @click="openBatch">批量添加</button>
+      </div>
     </div>
 
     <div class="filters">
@@ -108,7 +127,10 @@ function changePage(delta) {
     <div v-if="loading" class="state">加载中…</div>
     <div v-else-if="!garments.length" class="state empty">
       <p>衣柜还是空的</p>
-      <button class="ghost" @click="openCreate">上传第一件衣服</button>
+      <div class="empty-actions">
+        <button class="ghost" @click="openCreate">上传第一件衣服</button>
+        <button class="ghost" @click="openBatch">批量添加</button>
+      </div>
     </div>
     <div v-else class="grid">
       <GarmentCard v-for="g in garments" :key="g.id" :garment="g" @edit="openEdit" @remove="remove" />
@@ -126,11 +148,20 @@ function changePage(delta) {
         <GarmentForm :garment="editing" @saved="onSaved" @cancel="closeForm" />
       </div>
     </div>
+
+    <div v-if="showBatch" class="modal" @click.self="closeBatch">
+      <div class="modal-card wide">
+        <h2>批量添加衣服</h2>
+        <GarmentBatchForm @saved="onBatchSaved" @cancel="closeBatch" />
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.empty-actions { display: flex; gap: 10px; justify-content: center; }
 h1 { font-size: 28px; margin: 0 0 6px; }
 .sub { color: var(--muted); font-size: 14px; margin: 0; }
 button { border: 0; border-radius: 10px; padding: 11px 20px; font-size: 14px; font-weight: 600; }
@@ -151,5 +182,6 @@ button { border: 0; border-radius: 10px; padding: 11px 20px; font-size: 14px; fo
 .pager button:disabled { opacity: 0.4; }
 .modal { position: fixed; inset: 0; background: rgba(30, 25, 20, 0.45); display: grid; place-items: center; z-index: 50; padding: 20px; }
 .modal-card { background: var(--surface); border-radius: 18px; padding: 28px; width: 100%; max-width: 640px; max-height: 90vh; overflow: auto; }
+.modal-card.wide { max-width: 900px; }
 .modal-card h2 { margin: 0 0 20px; font-size: 20px; }
 </style>
