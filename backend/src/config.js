@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
 dotenv.config()
@@ -7,6 +9,11 @@ const int = (value, fallback) => {
   return Number.isNaN(n) ? fallback : n
 }
 
+const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const sqlitePath = process.env.SQLITE_PATH
+  ? path.resolve(backendRoot, process.env.SQLITE_PATH)
+  : path.join(backendRoot, 'data', 'wardrobe.db')
+
 export const config = {
   port: int(process.env.PORT, 3001),
   db: {
@@ -15,7 +22,8 @@ export const config = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     name: process.env.DB_NAME || 'wardrobe',
-    driver: process.env.DB_DRIVER || 'mysql'
+    driver: process.env.DB_DRIVER || 'sqlite',
+    sqlitePath
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'dev_secret_change_me',
