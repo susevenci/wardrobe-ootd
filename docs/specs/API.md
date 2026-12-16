@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.0 |
-| 日期 | 2026-12-15 |
+| 文档版本 | v1.1 |
+| 日期 | 2026-12-16 |
 | 关联文档 | SPEC.md / ARCHITECTURE.md |
 
 ## 1. 通用约定
@@ -93,6 +93,44 @@
 返回：`Outfit[]`（结构同搭配详情，但不持久化；前端可"载入搭配板"再保存）。
 算法见 ARCHITECTURE.md 第 6 节。
 
-## 6. 图片静态资源
+## 6. AI 设置与识图接口
+
+均需登录。API Key 只存后端，响应中只返回掩码（`••••1234`），不下发明文。
+
+### GET /api/ai/settings
+返回当前 AI 配置状态：
+```json
+{
+  "enabled": true,
+  "source": "user",
+  "base_url": "https://api.siliconflow.cn/v1",
+  "model": "Qwen/Qwen2.5-VL-7B-Instruct",
+  "has_api_key": true,
+  "api_key_masked": "••••abcd"
+}
+```
+- `enabled`：是否可用（用户保存过 key 或 `.env` 配了 `AI_API_KEY`）。
+- `source`：`user`（设置页保存）/ `env`（来自后端 `.env`）/ `none`。
+
+### PUT /api/ai/settings
+保存 AI 配置。Body：`{ base_url, api_key?, model }`。
+- `base_url` 必须为 http(s) 地址，`model` 必填；`api_key` 留空则沿用已有 key（用户保存的或 `.env` 的）。
+- 返回同 `GET /api/ai/settings`（Key 仍只回掩码）。
+
+### DELETE /api/ai/settings
+恢复 `.env` 默认：删除用户保存的设置，返回同 `GET /api/ai/settings`。
+
+### POST /api/ai/test
+测试连接并拉取模型列表。Body：`{ base_url?, api_key? }`（均可省略，省略时使用已保存配置；`api_key` 留空沿用已保存 key）。
+- 后端请求 `GET {base_url}/models`（10s 超时），返回 `{ models: string[] }`。
+- 失败：401/403 →「API Key 无效」；404 →「地址不对，找不到 /models」；超时 →「连接超时」。
+
+### POST /api/ai/recognize
+上传图片识图。`multipart/form-data`，字段 `image`(文件)。
+- 后端用已配置模型请求 `{base_url}/chat/completions`（30s 超时），解析模型返回的 JSON，字段白名单回退：`slot`→`top`、`color`→`other`、`season`→`all`、`occasion`→`all`、`layer`→`na`，`name` 截断 30 字。
+- 返回 `data`：`{ name, slot, color, season, occasion, layer }`。
+- 未配置 AI 时返回 400；上游失败返回 502。
+
+## 7. 图片静态资源
 
 - `GET /uploads/<filename>` — Express 静态托管上传图片。
