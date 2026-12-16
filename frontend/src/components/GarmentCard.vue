@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SLOTS, SEASONS, OCCASIONS, COLOR_LABELS, colorChip } from '@/constants'
+import { resolveImageUrl } from '@/utils/image'
 
 const props = defineProps({
   garment: { type: Object, required: true },
@@ -9,6 +10,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['edit', 'remove', 'toggle'])
 
+const imageSrc = computed(() => resolveImageUrl(props.garment.image_url))
+
 const slotLabel = computed(() => SLOTS.find((s) => s.value === props.garment.slot)?.label || '')
 const seasonLabel = computed(() => SEASONS.find((s) => s.value === props.garment.season)?.label || '')
 const occasionLabel = computed(() => OCCASIONS.find((o) => o.value === props.garment.occasion)?.label || '')
@@ -16,7 +19,7 @@ const occasionLabel = computed(() => OCCASIONS.find((o) => o.value === props.gar
 
 <template>
   <article class="card" :class="{ selectable, selected }" @click="selectable && emit('toggle', garment)">
-    <div class="thumb" :style="{ backgroundImage: `url(${garment.image_url})` }">
+    <div class="thumb" :style="{ backgroundImage: `url('${imageSrc}')` }">
       <span class="slot">{{ slotLabel }}</span>
       <span v-if="selectable" class="check" :class="{ on: selected }">{{ selected ? '✓' : '' }}</span>
       <div v-if="!selectable" class="card-actions">

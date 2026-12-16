@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { garmentsApi } from '@/api/garments'
 import { SLOTS, SEASONS, OCCASIONS, LAYERS, COLORS, COLOR_LABELS } from '@/constants'
+import { resolveImageUrl } from '@/utils/image'
 
 const props = defineProps({
   garment: { type: Object, default: null },
@@ -24,7 +25,7 @@ watch(
     form.value = g
       ? { name: g.name, slot: g.slot, color: g.color, season: g.season, occasion: g.occasion, layer: g.layer }
       : empty()
-    preview.value = g?.image_url || ''
+    preview.value = resolveImageUrl(g?.image_url)
     image.value = null
   },
   { immediate: true },

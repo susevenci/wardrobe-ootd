@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { SLOTS as SLOT_KEYS } from '@/utils/outfit-board'
 import { SLOTS, COLOR_LABELS, colorChip } from '@/constants'
+import { resolveImageUrl } from '@/utils/image'
 
 const props = defineProps({
   board: { type: Object, required: true },
@@ -34,7 +35,7 @@ function move(slot, index, delta) {
           :style="{ zIndex: index + 1, left: `${index * 16}px`, top: `${index * 10}px` }"
           :title="`${g.name} · 第 ${index + 1} 层`"
         >
-          <div class="layer-img" :style="{ backgroundImage: `url(${g.image_url})` }"></div>
+          <div class="layer-img" :style="{ backgroundImage: `url('${resolveImageUrl(g.image_url)}')` }"></div>
           <span class="layer-badge">{{ index + 1 }}</span>
           <div class="layer-ctrl">
             <button title="下移一层" :disabled="index === count(key) - 1" @click="move(key, index, 1)">↓</button>

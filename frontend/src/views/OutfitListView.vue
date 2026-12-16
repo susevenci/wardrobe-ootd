@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { outfitsApi } from '@/api/outfits'
 import { SEASONS, OCCASIONS, colorChip } from '@/constants'
+import { resolveImageUrl } from '@/utils/image'
 
 const router = useRouter()
 const outfits = ref([])
@@ -62,7 +63,7 @@ const occasionLabel = (v) => OCCASIONS.find((o) => o.value === v)?.label || v
         <div class="preview">
           <div
             v-for="(it, idx) in o.items.slice(0, 6)" :key="it.id"
-            class="chip" :style="{ backgroundImage: `url(${it.image_url})`, zIndex: idx + 1, left: `${idx * 26}px` }"
+            class="chip" :style="{ backgroundImage: `url('${resolveImageUrl(it.image_url)}')`, zIndex: idx + 1, left: `${idx * 26}px` }"
             :title="it.name"
           ></div>
           <span v-if="!o.items.length" class="no-items">空搭配</span>

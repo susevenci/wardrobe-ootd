@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { recommendApi } from '@/api/recommend'
 import { SEASONS, OCCASIONS, colorChip } from '@/constants'
+import { resolveImageUrl } from '@/utils/image'
 
 const router = useRouter()
 const season = ref(currentSeason())
@@ -77,7 +78,7 @@ function loadToBoard(outfit) {
         <div class="preview">
           <div
             v-for="(it, i) in o.items" :key="it.garment_id"
-            class="chip" :style="{ backgroundImage: `url(${it.image_url})`, left: `${i * 24}px`, zIndex: i + 1 }"
+            class="chip" :style="{ backgroundImage: `url('${resolveImageUrl(it.image_url)}')`, left: `${i * 24}px`, zIndex: i + 1 }"
             :title="it.name"
           ></div>
         </div>
