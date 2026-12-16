@@ -27,6 +27,7 @@ function logout() {
           <router-link to="/outfit">搭配板</router-link>
           <router-link to="/recommend">今日推荐</router-link>
           <router-link to="/outfits">我的搭配</router-link>
+          <router-link to="/settings">设置</router-link>
           <button class="link-btn" @click="logout">退出</button>
         </template>
         <template v-else>
