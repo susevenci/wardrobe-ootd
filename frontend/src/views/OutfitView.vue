@@ -138,7 +138,7 @@ async function save() {
           </div>
         </div>
 
-        <OutfitBoard :board="board" @move="moveItem" @remove="removeItem" />
+        <OutfitBoard :board="board" :name="name" @move="moveItem" @remove="removeItem" />
 
         <p v-if="error" class="error">{{ error }}</p>
         <div class="actions">

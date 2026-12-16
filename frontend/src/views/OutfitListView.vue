@@ -3,7 +3,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { outfitsApi } from '@/api/outfits'
 import { SEASONS, OCCASIONS, colorChip } from '@/constants'
-import { resolveImageUrl } from '@/utils/image'
+import OutfitLookCanvas from '@/components/OutfitLookCanvas.vue'
+import { boardFromItems } from '@/utils/outfit-compose'
 
 const router = useRouter()
 const outfits = ref([])
@@ -61,11 +62,7 @@ const occasionLabel = (v) => OCCASIONS.find((o) => o.value === v)?.label || v
     <div v-else class="grid">
       <article v-for="o in outfits" :key="o.id" class="outfit-card">
         <div class="preview">
-          <div
-            v-for="(it, idx) in o.items.slice(0, 6)" :key="it.id"
-            class="chip" :style="{ backgroundImage: `url('${resolveImageUrl(it.image_url)}')`, zIndex: idx + 1, left: `${idx * 26}px` }"
-            :title="it.name"
-          ></div>
+          <OutfitLookCanvas :board="boardFromItems(o.items)" :width="360" :height="480" />
           <span v-if="!o.items.length" class="no-items">空搭配</span>
         </div>
         <div class="info">
@@ -97,11 +94,8 @@ h1 { font-size: 28px; margin: 0 0 6px; }
 .btn-link { display: inline-block; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
 .outfit-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.preview { position: relative; height: 170px; background: var(--brand-soft); padding-left: 16px; }
-.chip {
-  position: absolute; top: 20px; width: 88px; height: 120px; border-radius: 10px;
-  border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); background: #eee center/cover no-repeat;
-}
+.preview { position: relative; background: var(--brand-soft); padding: 10px; }
+.preview :deep(canvas) { border-radius: 12px; }
 .no-items { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 .info { padding: 16px; }
 .info h3 { margin: 0 0 8px; font-size: 16px; }

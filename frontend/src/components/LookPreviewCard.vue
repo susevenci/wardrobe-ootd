@@ -1,49 +1,59 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { SLOTS } from '@/constants'
 import { countItems } from '@/utils/outfit-board'
-import { outermost } from '@/utils/outfit-deck'
-import { resolveImageUrl } from '@/utils/image'
+import OutfitLookCanvas from '@/components/OutfitLookCanvas.vue'
 
 const props = defineProps({
   board: { type: Object, required: true },
+  name: { type: String, default: '我的搭配' },
 })
 const emit = defineEmits(['expand-all'])
 
-const cells = computed(() =>
-  SLOTS.map((s) => ({
-    key: s.value,
-    label: s.label,
-    garment: outermost(props.board, s.value),
-    layers: props.board?.[s.value]?.length || 0,
-  })),
+const lookRef = ref(null)
+const total = computed(() => countItems(props.board))
+
+const layerBadges = computed(() =>
+  SLOTS
+    .map((s) => ({ key: s.value, label: s.label, count: props.board?.[s.value]?.length || 0 }))
+    .filter((x) => x.count > 1)
+    .map((x) => ({ ...x, text: `${x.label} ×${x.count} 层` })),
 )
 
-const total = computed(() => countItems(props.board))
+async function download() {
+  const blob = await lookRef.value?.toBlob?.()
+  if (!blob) return
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `搭配-${props.name || '我的搭配'}.png`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => {
+    try { URL.revokeObjectURL(url) } catch { /* ignore */ }
+  }, 1000)
+}
 </script>
 
 <template>
   <section class="look-card" aria-label="整套搭配预览">
-    <div class="look-grid">
-      <div
-        v-for="c in cells"
-        :key="c.key"
-        class="look-cell"
-        :class="[`cell-${c.key}`, { empty: !c.garment }]"
-      >
-        <template v-if="c.garment">
-          <img :src="resolveImageUrl(c.garment.image_url)" :alt="c.garment.name" loading="lazy" />
-          <span class="cell-label">{{ c.label }}</span>
-          <span v-if="c.layers > 1" class="cell-layers">×{{ c.layers }} 层</span>
-        </template>
-        <span v-else class="cell-empty">{{ c.label }}</span>
+    <div class="look-stage">
+      <OutfitLookCanvas v-if="total" ref="lookRef" :board="board" />
+      <div v-else class="look-placeholder"></div>
+
+      <div v-if="layerBadges.length" class="layer-badges">
+        <span v-for="b in layerBadges" :key="b.key" class="layer-badge">{{ b.text }}</span>
       </div>
+
+      <p v-if="!total" class="look-empty">还没有衣物，从左侧衣柜点选加入，拼出整套搭配</p>
     </div>
 
-    <p v-if="!total" class="look-empty">还没有衣物，从左侧衣柜点选加入，拼出整套搭配</p>
-    <button v-if="total" type="button" class="look-pill" @click="emit('expand-all')">
-      展开 {{ total }} 件
-    </button>
+    <div v-if="total" class="look-actions">
+      <button type="button" class="look-download" @click="download">下载整套图</button>
+      <button type="button" class="look-pill" @click="emit('expand-all')">展开 {{ total }} 件</button>
+    </div>
   </section>
 </template>
 
@@ -58,53 +68,32 @@ const total = computed(() => countItems(props.board))
   box-shadow: 0 8px 22px rgba(60, 40, 25, 0.06);
 }
 
-.look-grid {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  grid-template-rows: 1.15fr 0.85fr;
-  gap: 10px;
-  height: 300px;
-}
-.cell-top { grid-column: 1; grid-row: 1; }
-.cell-bottom { grid-column: 2; grid-row: 1; }
-.cell-shoes { grid-column: 1; grid-row: 2; }
-.cell-accessory { grid-column: 2; grid-row: 2; }
-
-.look-cell {
-  position: relative;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #f7f4f0;
-  border: 1px solid var(--line);
-}
-.look-cell img {
-  display: block;
+.look-stage { position: relative; }
+.look-placeholder {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: #fff;
-}
-.look-cell.empty {
-  display: grid;
-  place-items: center;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
   background: var(--brand-soft);
-  border-style: dashed;
+  border: 1px dashed var(--line);
 }
-.cell-empty { font-size: 12px; color: var(--muted); opacity: 0.75; }
 
-.cell-label,
-.cell-layers {
+.layer-badges {
   position: absolute;
-  top: 8px;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.layer-badge {
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  color: var(--brand);
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
-.cell-label { left: 8px; color: var(--ink); }
-.cell-layers { right: 8px; color: var(--brand); }
 
 .look-empty {
   position: absolute;
@@ -118,10 +107,26 @@ const total = computed(() => countItems(props.board))
   pointer-events: none;
 }
 
+.look-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.look-download {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.look-download:hover { background: var(--brand-soft); }
+
 .look-pill {
-  position: absolute;
-  right: 20px;
-  bottom: 20px;
   padding: 7px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -134,10 +139,7 @@ const total = computed(() => countItems(props.board))
 }
 .look-pill:hover { background: var(--brand-soft); transform: translateY(-1px); }
 
-@media (max-width: 700px) {
-  .look-grid { height: 240px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .look-pill { transition: none; }
+  .look-pill, .look-download { transition: none; }
 }
 </style>

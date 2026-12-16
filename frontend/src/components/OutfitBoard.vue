@@ -8,6 +8,7 @@ import OutfitDeckOverlay from '@/components/OutfitDeckOverlay.vue'
 
 defineProps({
   board: { type: Object, required: true },
+  name: { type: String, default: '我的搭配' },
 })
 const emit = defineEmits(['move', 'remove'])
 
@@ -26,7 +27,7 @@ function onRemove(slot, garmentId) {
 
 <template>
   <div class="board">
-    <LookPreviewCard :board="board" @expand-all="showAll = true" />
+    <LookPreviewCard :board="board" :name="name" @expand-all="showAll = true" />
 
     <div class="decks">
       <CardDeck
