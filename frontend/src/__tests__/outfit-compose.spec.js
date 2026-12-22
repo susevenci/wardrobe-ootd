@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { boardFromItems, computeLookLayout, removeBackgroundMask } from '@/utils/outfit-compose'
+import { boardFromItems, computeLookLayout, removeBackgroundMask, hasTransparentCorners, resolveDrawRect } from '@/utils/outfit-compose'
+import { resolveBoardItems } from '@/utils/outfit-layout'
 
 describe('outfit-compose 合成图工具', () => {
   it('boardFromItems 按部位分组并按 sort_order 升序排列', () => {
@@ -76,5 +77,31 @@ describe('outfit-compose 合成图工具', () => {
     const rgba = new Uint8ClampedArray(W * H * 4).fill(255)
     const res = removeBackgroundMask(W, H, rgba)
     expect(res.ok).toBe(false)
+  })
+
+  it('boardFromItems 保留 layout（含 null）并按部位分组', () => {
+    const board = boardFromItems([
+      { id: 1, slot: 'top', sort_order: 0, image_url: 'a', layout: { x: 300, y: 290, scale: 0.8, flipH: true } },
+      { id: 2, slot: 'top', sort_order: 1, image_url: 'b' },
+    ])
+    expect(board.top[0].layout).toEqual({ x: 300, y: 290, scale: 0.8, flipH: true })
+    expect(board.top[1].layout ?? null).toBeNull()
+  })
+
+  it('resolveDrawRect：两件上装画出不同中心且盒子在画布内', () => {
+    const items = resolveBoardItems({ top: [{ id: 1 }, { id: 2 }], bottom: [], shoes: [], accessory: [] })
+    const r1 = resolveDrawRect(items[0], 750, 1000)
+    const r2 = resolveDrawRect(items[1], 750, 1000)
+    expect(r2.cx).toBeGreaterThan(r1.cx)
+    for (const r of [r1, r2]) {
+      expect(r.cx - r.w / 2).toBeGreaterThanOrEqual(0)
+      expect(r.cx + r.w / 2).toBeLessThanOrEqual(750)
+      expect(r.cy - r.h / 2).toBeGreaterThanOrEqual(0)
+      expect(r.cy + r.h / 2).toBeLessThanOrEqual(1000)
+    }
+  })
+
+  it('hasTransparentCorners 在没有 document 时安全返回 false', () => {
+    expect(hasTransparentCorners({ naturalWidth: 100, naturalHeight: 100 })).toBe(false)
   })
 })

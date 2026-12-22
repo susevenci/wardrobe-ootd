@@ -1,8 +1,11 @@
-// 整套穿搭 Canvas 合成：把各部位最外层衣物去底后按“上装压裤腰、鞋在裤脚前”的位置关系排布成一张图。
+// 整套穿搭 Canvas 合成：按每件衣物的自由布局位置绘制全部衣物，支持翻转与透明 PNG。
 // 所有步骤都不依赖外部服务；图片无法去底（背景不均匀 / 跨域 / 没有 canvas）时退化为白底圆角卡片模式。
 
-const DRAW_ORDER = ['accessory', 'bottom', 'top', 'shoes']
+import { resolveBoardItems, SLOT_BOXES, normalizeLayout, autoLayoutForSlot } from '@/utils/outfit-layout'
+
 const BOARD_SLOTS = ['top', 'bottom', 'shoes', 'accessory']
+const STAGE_W = 750
+const STAGE_H = 1000
 
 const colorDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
@@ -13,7 +16,7 @@ export function boardFromItems(items = []) {
   const board = { top: [], bottom: [], shoes: [], accessory: [] }
   ;(items || []).forEach((it) => {
     if (!it || !BOARD_SLOTS.includes(it.slot)) return
-    board[it.slot].push(it)
+    board[it.slot].push({ ...it, layout: it.layout ?? null })
   })
   for (const slot of BOARD_SLOTS) {
     const list = board[slot]
@@ -229,6 +232,56 @@ export async function cutoutImage(img, { maxSide = 512 } = {}) {
   return { canvas: out, ok: true }
 }
 
+/**
+ * 采样图片四角判断是否自带透明背景。无 document / 尺寸无效 / 采样异常时安全返回 false。
+ */
+export function hasTransparentCorners(img) {
+  if (typeof document === 'undefined' || !img) return false
+  const nw = img.naturalWidth || img.width || 0
+  const nh = img.naturalHeight || img.height || 0
+  if (!nw || !nh) return false
+
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2
+    canvas.height = 2
+    const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null
+    if (!ctx) return false
+
+    const corners = [
+      [0, 0, 0, 0],
+      [nw - 1, 0, 1, 0],
+      [0, nh - 1, 0, 1],
+      [nw - 1, nh - 1, 1, 1],
+    ]
+    for (const [sx, sy, dx, dy] of corners) {
+      ctx.drawImage(img, sx, sy, 1, 1, dx, dy, 1, 1)
+    }
+    const data = ctx.getImageData(0, 0, 2, 2).data
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] < 16) return true
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
+/**
+ * 按虚拟舞台坐标与布局计算绘制盒子的中心与尺寸（纯函数）。
+ */
+export function resolveDrawRect(item, width, height) {
+  const slot = item?.slot && SLOT_BOXES[item.slot] ? item.slot : 'top'
+  const box = SLOT_BOXES[slot]
+  const layout = normalizeLayout(item?.layout) || autoLayoutForSlot(slot, 0, 1)
+  return {
+    cx: (layout.x / STAGE_W) * width,
+    cy: (layout.y / STAGE_H) * height,
+    w: (box.w * layout.scale / STAGE_W) * width,
+    h: (box.h * layout.scale / STAGE_H) * height,
+  }
+}
+
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     if (!src || typeof Image === 'undefined') {
@@ -263,7 +316,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 /**
- * 合成整套穿搭图。返回 { canvas, usedFallback }。
+ * 合成整套穿搭图：按每件衣物的自由布局绘制全部衣物。返回 { canvas, usedFallback }。
  */
 export async function composeOutfit(board, { width = 750, height = 1000, resolveUrl = (u) => u } = {}) {
   if (typeof document === 'undefined') return { canvas: null, usedFallback: true }
@@ -280,9 +333,7 @@ export async function composeOutfit(board, { width = 750, height = 1000, resolve
   let tainted = false
   const pieces = []
 
-  for (const slot of DRAW_ORDER) {
-    const list = board?.[slot] || []
-    const item = list[list.length - 1]
+  for (const item of resolveBoardItems(board)) {
     if (!item?.image_url) continue
     let img
     try {
@@ -292,7 +343,9 @@ export async function composeOutfit(board, { width = 750, height = 1000, resolve
     }
     let source = img
     let cut = false
-    if (!tainted) {
+    if (hasTransparentCorners(img)) {
+      cut = true
+    } else if (!tainted) {
       const res = await cutoutImage(img)
       if (res.tainted) tainted = true
       if (res.ok && res.canvas) {
@@ -301,28 +354,28 @@ export async function composeOutfit(board, { width = 750, height = 1000, resolve
       }
     }
     if (!cut) usedFallback = true
-    const w = cut ? source.width : (img.naturalWidth || img.width || 0)
-    const h = cut ? source.height : (img.naturalHeight || img.height || 0)
+    const w = source === img ? img.naturalWidth || img.width || 0 : source.width
+    const h = source === img ? img.naturalHeight || img.height || 0 : source.height
     if (!w || !h) continue
-    pieces.push({ slot, source, cut, w, h })
+    pieces.push({ ...item, source, cut, w, h })
   }
-
-  const sizes = {}
-  for (const p of pieces) sizes[p.slot] = { w: p.w, h: p.h }
-  const layout = computeLookLayout(sizes, width, height)
 
   const radius = 0.032 * width
   for (const p of pieces) {
-    const rect = layout[p.slot]
-    if (!rect) continue
+    const rect = resolveDrawRect(p, width, height)
+    const scale = Math.min(rect.w / p.w, rect.h / p.h)
+    const dw = p.w * scale
+    const dh = p.h * scale
     ctx.save()
+    ctx.translate(rect.cx, rect.cy)
+    if (p.layout?.flipH) ctx.scale(-1, 1)
     ctx.shadowColor = 'rgba(60,40,25,.16)'
     ctx.shadowBlur = 18
     ctx.shadowOffsetY = 10
     if (p.cut) {
-      ctx.drawImage(p.source, rect.x, rect.y, rect.w, rect.h)
+      ctx.drawImage(p.source, -dw / 2, -dh / 2, dw, dh)
     } else {
-      roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, radius)
+      roundRectPath(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, radius)
       ctx.fillStyle = '#fff'
       ctx.fill()
       ctx.shadowColor = 'transparent'
@@ -330,16 +383,7 @@ export async function composeOutfit(board, { width = 750, height = 1000, resolve
       ctx.shadowOffsetY = 0
       ctx.save()
       ctx.clip()
-      const scale = Math.max(rect.w / p.w, rect.h / p.h)
-      const dw = p.w * scale
-      const dh = p.h * scale
-      ctx.drawImage(
-        p.source,
-        rect.x + (rect.w - dw) / 2,
-        rect.y + (rect.h - dh) / 2,
-        dw,
-        dh,
-      )
+      ctx.drawImage(p.source, -dw / 2, -dh / 2, dw, dh)
       ctx.restore()
     }
     ctx.restore()
