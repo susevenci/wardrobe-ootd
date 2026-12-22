@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 日期 | 2026-12-21 |
-| 状态 | 待用户确认 |
+| 状态 | 已批准并已实现（任务 1–11 全部完成，2026-12-22） |
 | 范围 | `frontend/src`、`backend/src`、`backend/sql`、`docs`、测试 |
 | 关联 | `docs/superpowers/specs/2026-12-16-wardrobe-revamp-design.md`、`docs/specs/SPEC.md` / `ARCHITECTURE.md` / `API.md` |
 

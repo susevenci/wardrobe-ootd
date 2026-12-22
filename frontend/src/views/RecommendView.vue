@@ -119,7 +119,7 @@ button { border: 0; border-radius: 9px; padding: 10px 18px; font-size: 14px; fon
 .preview { position: relative; height: 180px; background: var(--brand-soft); }
 .chip {
   position: absolute; top: 24px; width: 92px; height: 126px; border-radius: 10px;
-  border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.12); background: #eee center/cover no-repeat;
+  border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.12); background: var(--brand-soft, #f3e7df) center/contain no-repeat;
 }
 .info { padding: 16px; }
 .title-row { display: flex; justify-content: space-between; align-items: center; }

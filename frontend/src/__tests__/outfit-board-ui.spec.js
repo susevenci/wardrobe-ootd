@@ -50,9 +50,9 @@ describe('OutfitBoard 编排', () => {
     w.findComponent(OutfitStage).vm.$emit('update:selectedId', 4)
     await w.vm.$nextTick()
     expect(w.findComponent(OutfitStage).props('selectedId')).toBe(4)
-    // R2 中间态：CardDeck 尚未声明 selectedId prop，Vue 将其作为 fallthrough attribute 透传
+    // 任务 7 起 CardDeck 已正式声明 selectedId prop
     for (const deck of w.findAllComponents(CardDeck)) {
-      expect(String(deck.props('selectedId') ?? deck.attributes('selected-id'))).toBe('4')
+      expect(deck.props('selectedId')).toBe(4)
     }
   })
 
