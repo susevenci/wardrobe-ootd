@@ -6,15 +6,17 @@
 
 - **仓库**：`E:\ZJH\Learning\Front-end framework\Final Project`
 - **分支**：`feat/wardrobe-revamp`
-- **当前 HEAD**：`305a9c4 feat(frontend): 搭配画布布局纯函数与同部位自动错开排版`
+- **当前 HEAD**：`ae93f11 docs: 剩余任务 2-11 交接文档`（交接文档自身即为最新提交；任务 1 的功能提交为 `305a9c4`）
 - **计划提交**：`47ff2f6 docs: 图片清理工作台与自由搭配画布实现计划`
+- **任务 2 审查 BASE**：`ae93f11`（从当前 HEAD 起算，避免把交接文档提交算进任务 2 的审查包）
 - **设计文档（已获批）**：`docs/superpowers/specs/2026-12-21-wardrobe-cleanup-canvas-design.md`
 - **完整实现计划**：`docs/superpowers/plans/2026-12-21-wardrobe-cleanup-canvas.md`
-- **已完成**：任务 1（`frontend/src/utils/outfit-layout.js` + `frontend/src/__tests__/outfit-layout.spec.js`）。前端全量测试 15 个文件 / 71 个用例通过；独立审查结论：规格 ✅、任务质量通过，无关键/重要问题。
+- **已完成**：任务 1（`frontend/src/utils/outfit-layout.js` + `frontend/src/__tests__/outfit-layout.spec.js`）。实测前端全量测试 15 个文件 / 71 个用例通过；独立审查结论：规格 ✅、任务质量通过，无关键/重要问题。
 - **尚未开始**：任务 2–11（代码未改动、未分派）。
 - **未提交且不要动的文件**：`start-dev.bat`（已修改）、`_tmp_skill_export/`（未跟踪）。
-- **SDD 本地工作区（已 gitignore）**：`.superpowers/sdd/2026-12-21-wardrobe-cleanup-canvas/`
-  - `progress.md`：账本（已记录任务 1 完成、审查次要项、4 条裁决）
+- **SDD 本地工作区（由 `.superpowers/sdd/.gitignore` 中的 `*` 忽略，非根 `.gitignore`）**：`.superpowers/sdd/2026-12-21-wardrobe-cleanup-canvas/`
+  - `progress.md`：账本（已记录任务 1 完成、审查次要项、R1–R5 裁决）
+  - `plan-path`、`global-constraints.md`、`task-1-brief.md`、`task-1-report.md`：任务 1 执行残留与本轮全局约束快照
   - `task-2-brief.md` … `task-11-brief.md`：按计划抽取的各任务简报（丢失时可按计划中 `### 任务 N：` 标题重新抽取）
   - `review-47ff2f6..305a9c4.diff`：任务 1 审查包
 
@@ -60,6 +62,7 @@
 - **R2**：任务 6 先给 `CardDeck` 传 `selected-id`/`@select`，任务 7 才补 prop/emit，中间态 Vue 会 fallthrough，无害；任务 7 完成契约。
 - **R3**：直接使用现有 `feat/wardrobe-revamp` 分支作为隔离工作区，不另外建 worktree；不改无关未提交文件。
 - **R4**：清理弹窗在当前遮罩下没有任何前景像素时禁用确认按钮；`confirm()` 导出前仍再次检查 `foregroundBBox`。
+- **R5**：导出最长边以 **1600** 为准（`EXPORT_MAX_SIDE = 1600`，与 `compressImageFile` 现状及设计文档 §5.1.2 载图 / §5.1.3 导出一节一致）；设计文档 §3 约束里的「1200px」为笔误，任务 11 文档同步时一并修正。审查者不得因 1600 与设计文档 §3 不符而判违规。
 
 ## 6. 剩余 10 个任务总览
 
@@ -105,7 +108,7 @@
 - **新建**：`frontend/src/components/OutfitStage.vue`、`frontend/src/__tests__/outfit-stage.spec.js`
 - **接口**：props `board`、`name`（默认 `'我的搭配'`）、`selectedId`（`[Number,String]`，默认 null）；emits `update:selectedId`、`update-layout(slot, garmentId, layout)`、`remove(slot, garmentId)`、`move(slot, from, to)`、`reset-layout(slot, garmentId)`、`reset-all-layout`、`expand-all`；expose `toBlob()`。
 - **关键行为**：渲染全部 `.stage-item`（含两件上装），空状态 `.stage-empty` 显示引导并隐藏下载/工具条；选中显示 `.stage-toolbar`；指针拖动/右下 `.scale-handle` 缩放（数学用任务 1 的 `moveLayout`/`scaleLayout`，`setPointerCapture` 需可选调用）；键盘 Delete/Backspace 删除、方向键每次平移 4 虚拟像素、Esc 取消选中；按钮 `.act-flip/.act-zoom-in/.act-zoom-out/.act-inner/.act-outer/.act-reset/.act-delete`，右上 `.stage-reset-all/.stage-download/.stage-expand`（文案 `展开 N 件`）；翻转只作用于内层 `img`，不镜像手柄；保留 `prefers-reduced-motion` 处理。
-- **测试**：jsdom 无 PointerEvent，拖拽坐标数学由任务 1 纯函数覆盖；组件测试覆盖渲染 2 个上装、空状态、选中工具条、翻转/放大/往里一层/重置/删除事件、重置全部/展开/下载/方向键与 Delete。
+- **测试**：jsdom 无 PointerEvent，拖拽坐标数学由任务 1 纯函数覆盖；组件测试覆盖渲染 2 个上装、空状态、选中工具条、翻转/放大/往里一层/重置/删除事件、重置全部/展开/下载/方向键与 Delete；**另须覆盖点击 `.stage-item` 后 emit `update:selectedId`**（补齐选中联动契约的测试缺口）。
 
 ### 任务 6：接入 `OutfitStage` 并移除旧预览卡
 
@@ -148,22 +151,23 @@
 - **简报**：`task-11-brief.md`
 - **创建**：`backend/sql/migrate-2026-12-21-add-layout.sql`（`ALTER TABLE outfit_items ADD COLUMN layout_json TEXT NULL;`）
 - **修改**：`docs/specs/API.md`（items 可选 layout 示例/规则/400/响应）、`docs/specs/ARCHITECTURE.md`（`outfit_items.layout_json`、新模块职责）、`docs/specs/SPEC.md`（功能清单）、`README.md`（核心功能、MySQL 升级执行迁移 SQL）
-- **回归**：`cd backend; npm test`、`cd frontend; npm run test:unit -- --run`、`cd frontend; npm run build` 全部通过；按设计文档 §6.2 做 6 项浏览器/390px 手动验收。
-- **收尾**：读取 SDD 技能 `references/final-review.md` 与 `references/finishing.md`，做全分支宽范围审查后再 finishing-a-development-branch；不要提交 `start-dev.bat`、`_tmp_skill_export/`。
+- **回归**：`cd backend; npm test`、`cd frontend; npm run test:unit -- --run`、`cd frontend; npm run build` 全部通过；按设计文档 §6.2 做 6 项浏览器/390px 手动验收。测试数量以实际运行输出为准，不做绝对数断言（设计文档/计划里的「66」基线为旧值，任务 1 后实测 71）。
+- **收尾**：调用 `superpowers:requesting-code-review` 技能（其 `code-reviewer.md` 为全分支审查参照）做宽范围审查，再调用 `superpowers:finishing-a-development-branch` 完成收尾。原交接文字提到的 `references/final-review.md` / `references/finishing.md` 在 SDD 技能中不存在，已按实际技能路径更正；不要提交 `start-dev.bat`、`_tmp_skill_export/`。
 
 ## 8. 交接执行步骤（给下一位控制者）
 
-1. 进入仓库并确认 `git status`、`git log --oneline -3`（应在 `feat/wardrobe-revamp`、HEAD `305a9c4`，不要动无关脏文件）。
-2. 读设计文档、完整计划与 `.superpowers/sdd/2026-12-21-wardrobe-cleanup-canvas/progress.md`（账本首行确认 plan，已记录任务 1 完成与 R1–R4 裁决）。
-3. 从任务 2 开始：每个任务先记录 BASE（`git rev-parse HEAD`），把 `task-N-brief.md` 作为实现者唯一需求来源，报告写 `task-N-report.md`；实现者提交后生成审查包并派发全新审查者（规格合规性 + 代码质量），有 Critical/Important 走修复循环，完成后在账本追加 `Task N: complete (commits base7..head7, review clean)`。
-4. 审查包可用 PowerShell 直接生成（无 bash）：
+1. 进入仓库并确认 `git status`、`git log --oneline -3`（应在 `feat/wardrobe-revamp`、HEAD `ae93f11`，不要动无关脏文件）。
+2. 读设计文档、完整计划与 `.superpowers/sdd/2026-12-21-wardrobe-cleanup-canvas/progress.md`（账本首行确认 plan，已记录任务 1 完成与 R1–R5 裁决）。
+3. **执行方式固定为 SDD（`superpowers:subagent-driven-development`），不使用 `executing-plans`**：每任务派发全新实现者子代理 → 规格合规审查子代理 → 代码质量审查子代理，两阶段审查均通过才记账本完成。审查者 prompt 模板取自 SDD 技能目录：`implementer-prompt.md`、`spec-reviewer-prompt.md`、`code-quality-reviewer-prompt.md`（位于 `C:\Users\Admin\.codebuddy\plugins\cache\codebuddy-plugins-official\superpowers\4.0.3\skills\subagent-driven-development\`）。
+4. 从任务 2 开始：每个任务先记录 BASE（`git rev-parse HEAD`，任务 2 的 BASE = `ae93f11`），把 `task-N-brief.md` 作为实现者唯一需求来源，报告写 `task-N-report.md`；实现者提交后生成审查包并派发全新审查者（先规格合规性、后代码质量），有 Critical/Important 走修复循环，完成后在账本追加 `Task N: complete (commits base7..head7, review clean)`。
+5. 审查包可用 PowerShell 直接生成（无 bash）：
    ```powershell
    git log --oneline BASE..HEAD
    git diff --stat BASE..HEAD
    git diff -U10 BASE..HEAD > .superpowers/sdd/2026-12-21-wardrobe-cleanup-canvas/review-BASE7..HEAD7.diff
    ```
-5. 若任务简报目录丢失，按完整计划中 `### 任务 N：` 到下一条 `### 任务` 之间抽取即可；不要重派已完成的任务 1。
-6. 全部任务完成后执行最终全分支审查与收尾，并把最终交付物同步给用户。
+6. 若任务简报目录丢失，按完整计划中 `### 任务 N：` 到下一条 `### 任务` 之间抽取即可；不要重派已完成的任务 1。
+7. 全部任务完成后执行最终全分支审查与收尾，并把最终交付物同步给用户。
 
 ## 9. 关键提醒
 
