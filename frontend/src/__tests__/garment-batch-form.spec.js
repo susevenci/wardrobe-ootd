@@ -4,6 +4,7 @@ import GarmentBatchForm from '@/components/GarmentBatchForm.vue'
 import { garmentsApi } from '@/api/garments'
 import { aiApi } from '@/api/ai'
 import { compressImageFile } from '@/utils/image-compress'
+import { estimateGarment } from '@/utils/garment-estimate'
 
 vi.mock('@/utils/garment-estimate', () => ({
   estimateGarment: vi.fn(async (f) => ({
@@ -32,9 +33,16 @@ vi.mock('@/api/ai', () => ({
 const cleanFile = new File(['png'], 'coat-clean.png', { type: 'image/png' })
 const DialogStub = {
   name: 'ImageCleanupDialog', props: ['open', 'source'], emits: ['confirm', 'cancel'],
-  setup(_, { emit }) { return { confirm: () => emit('confirm', cleanFile) } },
-  template: '<button class="stub-clean-confirm" @click="confirm">confirm</button>',
+  setup(_, { emit }) {
+    return { confirm: () => emit('confirm', cleanFile), cancel: () => emit('cancel') }
+  },
+  template: `<span class="stub-source" :data-source="typeof source === 'string' ? source : (source && source.name ? source.name : '')"></span>
+    <div v-if="open" class="stub-clean-dialog">
+      <button class="stub-clean-confirm" @click="confirm">confirm</button>
+      <button class="stub-clean-cancel" @click="cancel">cancel</button>
+    </div>`,
 }
+const sourceOf = (w) => w.find('.stub-source').attributes('data-source')
 
 const pickFiles = async (wrapper, files) => {
   const input = wrapper.find('input[type="file"]')
@@ -48,6 +56,18 @@ const findButton = (wrapper, text) => wrapper.findAll('button').find((b) => b.te
 describe('GarmentBatchForm 批量添加审核台', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((f) => `blob:preview/${f?.name || 'file'}`)
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    compressImageFile.mockImplementation(async (f) => f)
+    estimateGarment.mockImplementation(async (f) => ({
+      name: '估算-' + f.name,
+      slot: 'top',
+      slotConfident: false,
+      color: 'black',
+      season: 'all',
+      occasion: 'all',
+      layer: 'na',
+    }))
     garmentsApi.create.mockResolvedValue({ code: 0 })
     aiApi.getSettings.mockResolvedValue({ data: { enabled: false } })
   })
@@ -181,12 +201,39 @@ describe('GarmentBatchForm 批量添加审核台', () => {
     await pickFiles(w, [new File(['a'], '裤子.png', { type: 'image/png' })])
     const nameBefore = w.find('.batch-row input[type="text"]').element.value
     await w.find('.row-clean-btn').trigger('click')
+    expect(w.find('.stub-clean-dialog').exists()).toBe(true)
+    expect(sourceOf(w)).toBe('裤子.png')
     await w.find('.stub-clean-confirm').trigger('click')
+    expect(w.find('.stub-clean-dialog').exists()).toBe(false)
+    expect(sourceOf(w)).toBe('')
+    expect(w.find('.thumb-img').attributes('src')).toBe('blob:preview/coat-clean.png')
     expect(w.find('.batch-row input[type="text"]').element.value).toBe(nameBefore)
     await findButton(w, '全部保存').trigger('click'); await flushPromises()
     const sent = garmentsApi.create.mock.calls[0][0].get('image')
     expect(sent.type).toBe('image/png')
     expect(sent.name).toBe('coat-clean.png')
     expect(compressImageFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('等待估算期间行被移除：不打开幽灵对话框，也不新增预览 URL', async () => {
+    let resolveEstimate
+    estimateGarment.mockImplementation(() => new Promise((res) => { resolveEstimate = res }))
+    const w = mount(GarmentBatchForm, { global: { stubs: { ImageCleanupDialog: DialogStub } } })
+    await flushPromises()
+    await pickFiles(w, [new File(['a'], '裤子.png', { type: 'image/png' })])
+    expect(w.find('.batch-row').exists()).toBe(true)
+
+    await w.find('.row-clean-btn').trigger('click')
+    expect(w.find('.stub-clean-dialog').exists()).toBe(false)
+    await w.find('.remove-btn').trigger('click')
+    expect(w.find('.batch-row').exists()).toBe(false)
+
+    const createCalls = URL.createObjectURL.mock.calls.length
+    resolveEstimate({ name: '估算-裤子.png', slot: 'top', slotConfident: false, color: 'black', season: 'all', occasion: 'all', layer: 'na' })
+    await flushPromises()
+
+    expect(w.find('.stub-clean-dialog').exists()).toBe(false)
+    expect(sourceOf(w)).toBe('')
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(createCalls)
   })
 })

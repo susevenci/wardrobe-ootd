@@ -33,11 +33,33 @@ const cleanupSource = ref(null)
 
 // 只记录本组件创建的 blob URL；服务端图片 URL 不在此管理。
 let ownedPreviewUrl = null
+// 选图压缩可能在清理确认之后才返回，用代际令牌作废过期结果。
+let imageSeq = 0
 
 function revokeOwnedPreview() {
   if (!ownedPreviewUrl) return
   try { URL.revokeObjectURL(ownedPreviewUrl) } catch { /* ignore */ }
   ownedPreviewUrl = null
+}
+
+function setOwnedPreview(file) {
+  revokeOwnedPreview()
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    preview.value = ''
+    return
+  }
+  try {
+    const url = URL.createObjectURL(file)
+    ownedPreviewUrl = url
+    preview.value = url
+  } catch {
+    preview.value = ''
+  }
+}
+
+function closeCleanup() {
+  cleanupOpen.value = false
+  cleanupSource.value = null
 }
 
 function resetTouched() {
@@ -74,17 +96,10 @@ onBeforeUnmount(revokeOwnedPreview)
 async function onImageChange(e) {
   const file = e.target.files[0]
   if (!file) return
-  revokeOwnedPreview()
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-    try {
-      const url = URL.createObjectURL(file)
-      ownedPreviewUrl = url
-      preview.value = url
-    } catch {
-      // 预览生成失败不阻塞上传与估算
-    }
-  }
+  const seq = ++imageSeq
+  setOwnedPreview(file)
   const compressed = await compressImageFile(file).catch(() => file)
+  if (seq !== imageSeq) return
   image.value = compressed
   if (!props.garment) await autoEstimate(compressed)
 }
@@ -95,18 +110,10 @@ function openCleanup() {
 }
 
 function onCleanupConfirm(file) {
-  cleanupOpen.value = false
-  revokeOwnedPreview()
+  imageSeq++
+  closeCleanup()
   image.value = file
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-    try {
-      const url = URL.createObjectURL(file)
-      ownedPreviewUrl = url
-      preview.value = url
-    } catch {
-      // 预览生成失败不影响保存清理后的文件
-    }
-  }
+  setOwnedPreview(file)
 }
 
 async function autoEstimate(file) {
@@ -244,7 +251,7 @@ async function submit() {
       :open="cleanupOpen"
       :source="cleanupSource"
       @confirm="onCleanupConfirm"
-      @cancel="cleanupOpen = false"
+      @cancel="closeCleanup"
     />
   </form>
 </template>

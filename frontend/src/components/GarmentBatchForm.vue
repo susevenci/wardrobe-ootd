@@ -213,6 +213,7 @@ function applyAll() {
 function removeRow(row) {
   const idx = rows.value.indexOf(row)
   if (idx >= 0) rows.value.splice(idx, 1)
+  if (cleanupRow.value === row) closeRowCleanup()
   if (row.preview) {
     try { URL.revokeObjectURL(row.preview) } catch { /* ignore */ }
     previewUrls.delete(row.preview)
@@ -222,6 +223,8 @@ function removeRow(row) {
 async function openRowCleanup(row) {
   // 等压缩/本地估算结束，避免清理结果被 addFiles 回写的 row.file 覆盖。
   try { await row._estimating } catch { /* ignore */ }
+  // 等待期间该行可能已被移除，不能打开无对应行的幽灵对话框。
+  if (!rows.value.includes(row)) return
   cleanupSource.value = row.file
   cleanupRow.value = row
 }
@@ -233,7 +236,7 @@ function closeRowCleanup() {
 
 function onRowCleanupConfirm(file) {
   const row = cleanupRow.value
-  if (!row) return
+  if (!row || !rows.value.includes(row)) return
   row.file = file
   if (row.preview) {
     try { URL.revokeObjectURL(row.preview) } catch { /* ignore */ }
