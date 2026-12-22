@@ -454,8 +454,11 @@ function canvasToBlob(canvas) {
 }
 
 async function confirm() {
+  const seq = loadSeq
+  const startedOpen = props.open
   const job = working.value
-  if (!job || loading.value || !canConfirm.value) return
+  if (!startedOpen || !job || loading.value || !canConfirm.value) return
+  const isCurrentExport = () => seq === loadSeq && props.open
   loading.value = true
   error.value = ''
   try {
@@ -492,6 +495,7 @@ async function confirm() {
     putImageDataCompat(exportCtx, cropped.data, cropped.width, cropped.height)
 
     let blob = await canvasToBlob(exportCanvas)
+    if (!isCurrentExport()) return
     if (!blob) throw new Error('导出 PNG 失败')
     const currentMaxSide = Math.max(cropped.width, cropped.height)
     const exportSide = chooseExportSide(currentMaxSide, blob.size)
@@ -508,18 +512,21 @@ async function confirm() {
       if (!smallCtx) throw new Error('无法初始化画布')
       smallCtx.drawImage(exportCanvas, 0, 0, smallCanvas.width, smallCanvas.height)
       blob = await canvasToBlob(smallCanvas)
+      if (!isCurrentExport()) return
       if (!blob) throw new Error('导出 PNG 失败')
     }
 
+    if (!isCurrentExport()) return
     const file = new File([blob], cleanFileName(props.source?.name || 'image'), {
       type: 'image/png',
     })
     emit('confirm', file)
     statusText.value = '已生成透明 PNG'
   } catch (err) {
+    if (!isCurrentExport()) return
     error.value = err?.message === '无法初始化画布' ? '无法初始化画布' : '清理失败，请重新选择图片'
   } finally {
-    loading.value = false
+    if (isCurrentExport()) loading.value = false
   }
 }
 
