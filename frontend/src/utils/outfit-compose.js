@@ -2,12 +2,13 @@
 // 所有步骤都不依赖外部服务；图片无法去底（背景不均匀 / 跨域 / 没有 canvas）时退化为白底圆角卡片模式。
 
 import { resolveBoardItems, SLOT_BOXES, normalizeLayout, autoLayoutForSlot } from '@/utils/outfit-layout'
+import { removeBackgroundMask } from './image-cleanup'
+
+export { removeBackgroundMask } from './image-cleanup'
 
 const BOARD_SLOTS = ['top', 'bottom', 'shoes', 'accessory']
 const STAGE_W = 750
 const STAGE_H = 1000
-
-const colorDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 /**
  * 按 slot 分组，组内按 sort_order 升序（缺失时保持原顺序），非法 slot 忽略。
@@ -34,104 +35,6 @@ export function boardFromItems(items = []) {
     board[slot] = indexed.map(({ it }) => it)
   }
   return board
-}
-
-/**
- * 四边泛洪去底并返回前景包围盒。
- * 返回 { ok, mask, bbox }；mask[i]=1 表示背景像素；不可靠时 ok=false。
- */
-export function removeBackgroundMask(width, height, rgba, tolerance = 28, refTolerance = 60) {
-  const fail = { ok: false, mask: null, bbox: null }
-  const total = width * height
-  if (!width || !height || !rgba || rgba.length < total * 4) return fail
-
-  const cornerIdx = [0, width - 1, (height - 1) * width, (height - 1) * width + width - 1]
-  const corners = cornerIdx.map((i) => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
-  for (let i = 0; i < 4; i++) {
-    for (let j = i + 1; j < 4; j++) {
-      if (colorDist(corners[i], corners[j]) > 40) return fail
-    }
-  }
-  const ref = [0, 1, 2].map((c) =>
-    Math.round((corners[0][c] + corners[1][c] + corners[2][c] + corners[3][c]) / 4),
-  )
-
-  const mask = new Uint8Array(total)
-  const queue = new Int32Array(total)
-  let head = 0
-  let tail = 0
-
-  const px = (idx) => [rgba[idx * 4], rgba[idx * 4 + 1], rgba[idx * 4 + 2]]
-
-  const tryPush = (idx) => {
-    if (mask[idx]) return
-    if (rgba[idx * 4 + 3] !== undefined && rgba[idx * 4 + 3] < 16) {
-      mask[idx] = 1
-      queue[tail++] = idx
-      return
-    }
-    if (colorDist(px(idx), ref) > refTolerance) return
-    mask[idx] = 1
-    queue[tail++] = idx
-  }
-
-  for (let x = 0; x < width; x++) {
-    tryPush(x)
-    tryPush((height - 1) * width + x)
-  }
-  for (let y = 0; y < height; y++) {
-    tryPush(y * width)
-    tryPush(y * width + width - 1)
-  }
-
-  while (head < tail) {
-    const idx = queue[head++]
-    const x = idx % width
-    const y = Math.floor(idx / width)
-    const cur = px(idx)
-    const neighbors = []
-    if (x > 0) neighbors.push(idx - 1)
-    if (x < width - 1) neighbors.push(idx + 1)
-    if (y > 0) neighbors.push(idx - width)
-    if (y < height - 1) neighbors.push(idx + width)
-    for (const n of neighbors) {
-      if (mask[n]) continue
-      if (rgba[n * 4 + 3] !== undefined && rgba[n * 4 + 3] < 16) {
-        mask[n] = 1
-        queue[tail++] = n
-        continue
-      }
-      const p = px(n)
-      if (colorDist(p, cur) <= tolerance && colorDist(p, ref) <= refTolerance) {
-        mask[n] = 1
-        queue[tail++] = n
-      }
-    }
-  }
-
-  const ratio = tail / total
-  if (ratio < 0.04 || ratio > 0.9) return fail
-
-  let minX = width
-  let minY = height
-  let maxX = -1
-  let maxY = -1
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (mask[y * width + x]) continue
-      if (x < minX) minX = x
-      if (x > maxX) maxX = x
-      if (y < minY) minY = y
-      if (y > maxY) maxY = y
-    }
-  }
-  if (maxX < minX || maxY < minY) return fail
-
-  const x = Math.max(0, minX - 2)
-  const y = Math.max(0, minY - 2)
-  const x2 = Math.min(width - 1, maxX + 2)
-  const y2 = Math.min(height - 1, maxY + 2)
-  return { ok: true, mask, bbox: { x, y, w: x2 - x + 1, h: y2 - y + 1 } }
 }
 
 /**
