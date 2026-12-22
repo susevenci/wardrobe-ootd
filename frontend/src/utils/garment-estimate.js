@@ -55,7 +55,7 @@ export function removeBackgroundMask(width, height, rgba, tolerance = 28) {
   if (!width || !height || !rgba || rgba.length < total * 4) return null
 
   const corners = [
-    (0) * 4,
+    0,
     ((width - 1)) * 4,
     ((height - 1) * width) * 4,
     ((height - 1) * width + (width - 1)) * 4,

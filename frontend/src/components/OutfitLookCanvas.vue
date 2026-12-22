@@ -17,7 +17,7 @@ function boardSignature(board) {
   return ['top', 'bottom', 'shoes', 'accessory']
     .map((slot) => {
       const list = board?.[slot] || []
-      return `${list.length}:${list.map((it) => `${it.id}:${it.image_url}`).join(',')}`
+      return `${list.length}:${list.map((it) => `${it.id}:${it.image_url}:${JSON.stringify(it.layout ?? null)}`).join(',')}`
     })
     .join('|')
 }
