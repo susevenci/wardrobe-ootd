@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import OutfitBoard from '@/components/OutfitBoard.vue'
 import OutfitStage from '@/components/OutfitStage.vue'
+import CardDeck from '@/components/CardDeck.vue'
 
 const g = (id, name) => ({ id, name, image_url: `/uploads/${id}.jpg` })
 const board = { top: [g(1, '打底衫'), g(2, '毛衣'), g(3, '外套')], bottom: [g(4, '西裤')], shoes: [], accessory: [] }
@@ -42,5 +43,26 @@ describe('OutfitBoard 编排', () => {
     expect(w.findAll('.ov-card')).toHaveLength(4)
     await w.find('.ov-close').trigger('click')
     expect(w.find('.ov-dialog').exists()).toBe(false)
+  })
+
+  it('画布点选后 selectedId 同步到 OutfitStage 与四个 CardDeck', async () => {
+    const w = mountBoard()
+    w.findComponent(OutfitStage).vm.$emit('update:selectedId', 4)
+    await w.vm.$nextTick()
+    expect(w.findComponent(OutfitStage).props('selectedId')).toBe(4)
+    // R2 中间态：CardDeck 尚未声明 selectedId prop，Vue 将其作为 fallthrough attribute 透传
+    for (const deck of w.findAllComponents(CardDeck)) {
+      expect(String(deck.props('selectedId') ?? deck.attributes('selected-id'))).toBe('4')
+    }
+  })
+
+  it('选中衣物被移出 board 后 selectedId 清空为 null', async () => {
+    const w = mountBoard()
+    w.findComponent(OutfitStage).vm.$emit('update:selectedId', 4)
+    await w.vm.$nextTick()
+    expect(w.findComponent(OutfitStage).props('selectedId')).toBe(4)
+
+    await w.setProps({ board: { top: [], bottom: [], shoes: [], accessory: [] } })
+    expect(w.findComponent(OutfitStage).props('selectedId')).toBe(null)
   })
 })
