@@ -161,7 +161,7 @@ function zoomIn() {
 
 function zoomOut() {
   if (!selected.value) return
-  emitLayout(scaleLayout(selected.value.layout, 1 / 1.1))
+  emitLayout(scaleLayout(selected.value.layout, 0.9))
 }
 
 function moveInner() {

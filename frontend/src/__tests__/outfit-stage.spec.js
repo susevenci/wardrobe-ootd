@@ -57,4 +57,10 @@ describe('OutfitStage 自由搭配画布', () => {
     await w.findAll('.stage-item')[1].trigger('click')
     expect(w.emitted('update:selectedId')[0]).toEqual([2])
   })
+
+  it('缩小按钮按 0.9 倍缩放', async () => {
+    const w = mount(OutfitStage, { props: { board, selectedId: 2 } })
+    await w.find('.act-zoom-out').trigger('click')
+    expect(w.emitted('update-layout')[0][2].scale).toBeCloseTo(effOuterTop.scale * 0.9, 6)
+  })
 })
