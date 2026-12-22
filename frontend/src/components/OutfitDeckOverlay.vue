@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
 }
 .ov-card.is-active { border-color: var(--brand); }
 .ov-media { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #f7f4f0; }
-.ov-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ov-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ov-badge {
   position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px;
   font-size: 11px; font-weight: 600; background: rgba(255, 255, 255, 0.92);

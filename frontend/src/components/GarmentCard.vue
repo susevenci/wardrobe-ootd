@@ -19,7 +19,8 @@ const occasionLabel = computed(() => OCCASIONS.find((o) => o.value === props.gar
 
 <template>
   <article class="card" :class="{ selectable, selected }" @click="selectable && emit('toggle', garment)">
-    <div class="thumb" :style="{ backgroundImage: `url('${imageSrc}')` }">
+    <div class="thumb">
+      <img class="thumb-img" :src="imageSrc" :alt="garment.name" loading="lazy">
       <span class="slot">{{ slotLabel }}</span>
       <span v-if="selectable" class="check" :class="{ on: selected }">{{ selected ? '✓' : '' }}</span>
       <div v-if="!selectable" class="card-actions">
@@ -47,7 +48,10 @@ const occasionLabel = computed(() => OCCASIONS.find((o) => o.value === props.gar
 .card.selectable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(60, 40, 25, 0.08); }
 .card.selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
 .thumb {
-  position: relative; aspect-ratio: 3/4; background: var(--brand-soft) center/cover no-repeat;
+  position: relative; aspect-ratio: 3/4; background: var(--brand-soft);
+}
+.thumb-img {
+  display: block; width: 100%; height: 100%; object-fit: contain; padding: 4px;
 }
 .slot {
   position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9);

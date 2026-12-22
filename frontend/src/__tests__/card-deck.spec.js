@@ -5,9 +5,9 @@ import CardDeck from '@/components/CardDeck.vue'
 const g = (id, name) => ({ id, name, image_url: `/uploads/${id}.jpg`, color: 'black' })
 const three = [g(1, '打底衫'), g(2, '毛衣'), g(3, '外套')]
 
-function mountDeck(items = three) {
+function mountDeck(items = three, extraProps = {}) {
   return mount(CardDeck, {
-    props: { slotKey: 'top', slotLabel: '上装', items },
+    props: { slotKey: 'top', slotLabel: '上装', items, ...extraProps },
   })
 }
 
@@ -127,5 +127,32 @@ describe('CardDeck 部位卡组', () => {
     expect(wrapper.find('.deck-card.front img').attributes('alt')).toBe('打底衫')
     await wrapper.setProps({ items: [g(1, '打底衫'), g(2, '外套')] })
     expect(wrapper.find('.deck-card.front img').attributes('alt')).toBe('外套')
+  })
+
+  it('收起态正面卡片常驻 ×：点击直接移除正面那件且不触发 select', async () => {
+    const w = mountDeck()
+    const btn = w.find('.deck-card.front .deck-remove')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('aria-label')).toContain('外套')
+    await btn.trigger('click')
+    expect(w.emitted('remove')).toEqual([[3]])
+    expect(w.emitted('select')).toBeUndefined()
+  })
+
+  it('selectedId 高亮对应正面卡片；点击正面 emit select', async () => {
+    const w = mountDeck(three, { selectedId: 3 })
+    expect(w.find('.deck-card.front.is-selected').exists()).toBe(true)
+    await w.find('.deck-card.front').trigger('click')
+    expect(w.emitted('select')).toEqual([[3]])
+  })
+
+  it('展开态点击卡片 emit select，点移除只触发 remove', async () => {
+    const w = mountDeck()
+    await w.find('.deck-pill').trigger('click')
+    const slides = w.findAll('.slide-card')
+    await slides[1].trigger('click')
+    await slides[1].find('.slide-btn.remove').trigger('click')
+    expect(w.emitted('select')).toEqual([[2]])
+    expect(w.emitted('remove')).toEqual([[2]])
   })
 })

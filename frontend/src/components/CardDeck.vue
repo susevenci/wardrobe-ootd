@@ -10,8 +10,9 @@ const props = defineProps({
   items: { type: Array, required: true },
   slotKey: { type: String, required: true },
   slotLabel: { type: String, required: true },
+  selectedId: { type: [Number, String], default: null },
 })
-const emit = defineEmits(['move', 'remove'])
+const emit = defineEmits(['move', 'remove', 'select'])
 
 const rootRef = ref(null)
 const trackRef = ref(null)
@@ -221,9 +222,20 @@ onBeforeUnmount(() => {
             >
               <img :src="resolveImageUrl(card.image_url)" alt="" />
             </div>
-            <div class="deck-card front" :style="{ zIndex: total + 1 }">
+            <div
+              class="deck-card front"
+              :class="{ 'is-selected': front.id === selectedId }"
+              :style="{ zIndex: total + 1 }"
+              @click.stop="emit('select', front.id)"
+            >
               <img :src="resolveImageUrl(front.image_url)" :alt="front.name" loading="lazy" />
               <span class="deck-layer-badge">{{ front.layerText }}</span>
+              <button
+                type="button"
+                class="deck-remove"
+                :aria-label="`移除${front.name}`"
+                @click.stop="emit('remove', front.id)"
+              >×</button>
             </div>
           </div>
           <template v-if="total > 1">
@@ -232,14 +244,14 @@ onBeforeUnmount(() => {
               class="deck-arrow prev"
               :disabled="active <= 0"
               aria-label="往内一层"
-              @click="prev"
+              @click.stop="prev"
             >‹</button>
             <button
               type="button"
               class="deck-arrow next"
               :disabled="active >= total - 1"
               aria-label="往外一层"
-              @click="next"
+              @click.stop="next"
             >›</button>
           </template>
         </div>
@@ -257,7 +269,8 @@ onBeforeUnmount(() => {
               v-for="(card, i) in deck"
               :key="card.id"
               class="slide-card"
-              :class="{ 'is-active': i === active }"
+              :class="{ 'is-active': i === active, 'is-selected': card.id === selectedId }"
+              @click="emit('select', card.id)"
             >
               <div class="slide-media">
                 <img :src="resolveImageUrl(card.image_url)" :alt="card.name" loading="lazy" />
@@ -271,15 +284,15 @@ onBeforeUnmount(() => {
                   type="button"
                   class="slide-btn inner"
                   :disabled="i === 0"
-                  @click="emit('move', i, i - 1)"
+                  @click.stop="emit('move', i, i - 1)"
                 >← 往里一层</button>
                 <button
                   type="button"
                   class="slide-btn outer"
                   :disabled="i === deck.length - 1"
-                  @click="emit('move', i, i + 1)"
+                  @click.stop="emit('move', i, i + 1)"
                 >往外一层 →</button>
-                <button type="button" class="slide-btn remove" @click="emit('remove', card.id)">移除</button>
+                <button type="button" class="slide-btn remove" @click.stop="emit('remove', card.id)">移除</button>
               </div>
             </article>
           </div>
@@ -289,14 +302,14 @@ onBeforeUnmount(() => {
               class="deck-arrow prev"
               :disabled="active <= 0"
               aria-label="往内一层"
-              @click="prev"
+              @click.stop="prev"
             >‹</button>
             <button
               type="button"
               class="deck-arrow next"
               :disabled="active >= total - 1"
               aria-label="往外一层"
-              @click="next"
+              @click.stop="next"
             >›</button>
           </template>
         </div>
@@ -360,8 +373,16 @@ onBeforeUnmount(() => {
   background: #fff; border: 1px solid var(--line);
   box-shadow: 0 6px 16px rgba(60, 40, 25, 0.1);
 }
-.deck-card img { display: block; width: 100%; height: 100%; object-fit: cover; background: #f7f4f0; }
+.deck-card img { display: block; width: 100%; height: 100%; object-fit: contain; background: #f7f4f0; }
 .deck-card.ghost { pointer-events: none; transition: transform 0.2s ease, opacity 0.2s ease; }
+.deck-card.front.is-selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.deck-remove {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94);
+  color: #c0392b; font-size: 16px; line-height: 1;
+  box-shadow: 0 2px 6px rgba(60, 40, 25, 0.12);
+}
 .deck-layer-badge {
   position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.92);
@@ -403,8 +424,9 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 12px rgba(60, 40, 25, 0.07);
 }
 .slide-card.is-active { border-color: var(--brand); }
+.slide-card.is-selected { box-shadow: 0 0 0 2px var(--brand-soft); }
 .slide-media { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: #f7f4f0; }
-.slide-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .slide-layer {
   position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 999px;
   font-size: 10px; font-weight: 600; background: rgba(255, 255, 255, 0.92);

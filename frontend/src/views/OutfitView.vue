@@ -6,8 +6,8 @@ import { outfitsApi } from '@/api/outfits'
 import GarmentCard from '@/components/GarmentCard.vue'
 import OutfitBoard from '@/components/OutfitBoard.vue'
 import {
-  emptyBoard, addToSlot, removeFromSlot, moveInSlot, serialize, deserialize, countItems,
-  setItemLayout, clearItemLayout, clearAllLayouts,
+  emptyBoard, removeFromSlot, moveInSlot, serialize, deserialize, countItems,
+  setItemLayout, clearItemLayout, clearAllLayouts, toggleGarmentInSlot,
 } from '@/utils/outfit-board'
 import { SEASONS, OCCASIONS } from '@/constants'
 
@@ -53,8 +53,12 @@ function applyOutfit(outfit) {
   board.value = deserialize(outfit.items)
 }
 
-function addGarment(g) {
-  board.value = addToSlot(board.value, g.slot, g)
+function toggleGarment(g) {
+  board.value = toggleGarmentInSlot(board.value, g)
+}
+
+function isSelected(g) {
+  return Boolean(board.value[g.slot]?.some((it) => it.id === g.id))
 }
 
 function removeItem(slot, garmentId) {
@@ -127,7 +131,7 @@ async function save() {
         <div class="picker-grid">
           <GarmentCard
             v-for="g in wardrobe" :key="g.id" :garment="g"
-            selectable @toggle="addGarment"
+            selectable :selected="isSelected(g)" @toggle="toggleGarment"
           />
         </div>
       </section>
