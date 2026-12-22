@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { it, expect } from 'vitest'
 import {
   PNG_MAX_BYTES, removeBackgroundMask, keepMainSubject, foregroundBBox,
   buildManualMask, applyMasksToImageData, cropToBounds, cleanFileName, chooseExportSide,
@@ -7,6 +7,23 @@ import {
 const maskOf = (w, h, fn) => {
   const m = new Uint8Array(w * h); fn(m); return m
 }
+
+it('removeBackgroundMask：位置参数语义下白底黑方块去底正常', () => {
+  const W = 8, H = 8
+  const rgba = new Uint8ClampedArray(W * H * 4)
+  for (let i = 0; i < W * H; i++) {
+    rgba.set([255, 255, 255, 255], i * 4)
+  }
+  for (let y = 2; y < 6; y++) {
+    for (let x = 2; x < 6; x++) {
+      rgba.set([0, 0, 0, 255], (y * W + x) * 4)
+    }
+  }
+  const r = removeBackgroundMask(W, H, rgba)
+  expect(r.ok).toBe(true)
+  expect(r.mask[r.mask.length - 1]).toBe(1)
+  expect(r.mask[4 * W + 4]).toBe(0)
+})
 
 it('keepMainSubject：剔除与主体不相连的小前景块并收缩包围盒', () => {
   const W = 60, H = 60
@@ -51,13 +68,17 @@ it('applyMasksToImageData：自动去底与手动擦除都变透明，restore �
   expect(out[3 * 4 + 3]).toBe(200)
 })
 
-it('foregroundBBox 空前景返回 null；cropToBounds 拷贝正确子图', () => {
+it('foregroundBBox 空前景返回 null；cropToBounds 用完整 RGBA 拷贝正确子图', () => {
   const empty = new Uint8Array(16).fill(1)
   expect(foregroundBBox(empty, 4, 4)).toBeNull()
-  const rgba = new Uint8ClampedArray(16).map((_, i) => i)
+  const rgba = new Uint8ClampedArray(4 * 4 * 4)
+  for (let i = 0; i < rgba.length; i++) rgba[i] = i
   const crop = cropToBounds(rgba, 4, 4, { x: 1, y: 1, w: 2, h: 2 })
   expect(crop.width).toBe(2); expect(crop.height).toBe(2)
-  expect(Array.from(crop.data.slice(0, 4))).toEqual(Array.from(rgba.slice((1 * 4 + 1) * 4, (1 * 4 + 1) * 4 + 4)))
+  expect(Array.from(crop.data)).toEqual([
+    20, 21, 22, 23, 24, 25, 26, 27,
+    36, 37, 38, 39, 40, 41, 42, 43,
+  ])
 })
 
 it('cleanFileName 与 chooseExportSide 的导出策略', () => {
