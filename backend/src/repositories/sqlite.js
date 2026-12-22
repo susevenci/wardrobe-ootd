@@ -140,8 +140,8 @@ export function createSqliteRepository(dbPath = config.db.sqlitePath) {
         run('DELETE FROM outfit_items WHERE outfit_id = ?', [outfitId])
         for (const it of items) {
           run(
-            'INSERT INTO outfit_items (outfit_id, garment_id, slot, sort_order) VALUES (?, ?, ?, ?)',
-            [outfitId, it.garment_id, it.slot, it.sort_order]
+            'INSERT INTO outfit_items (outfit_id, garment_id, slot, sort_order, layout_json) VALUES (?, ?, ?, ?, ?)',
+            [outfitId, it.garment_id, it.slot, it.sort_order, it.layout_json ?? null]
           )
         }
         db.exec('COMMIT')

@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS outfit_items (
   outfit_id INTEGER NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
   garment_id INTEGER NOT NULL REFERENCES garments(id) ON DELETE CASCADE,
   slot TEXT NOT NULL CHECK (slot IN ('top','bottom','shoes','accessory')),
-  sort_order INTEGER NOT NULL DEFAULT 0
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  layout_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_items_outfit ON outfit_items(outfit_id);
 CREATE INDEX IF NOT EXISTS idx_items_order ON outfit_items(outfit_id, slot, sort_order);
@@ -67,6 +68,11 @@ export function openSqlite(dbPath) {
   db.exec('PRAGMA foreign_keys = ON;')
   db.exec('PRAGMA journal_mode = WAL;')
   db.exec(SCHEMA)
+  // 旧库 CREATE TABLE IF NOT EXISTS 不会补列，检测并自动迁移
+  const cols = db.prepare('PRAGMA table_info(outfit_items)').all()
+  if (!cols.some((c) => c.name === 'layout_json')) {
+    db.exec('ALTER TABLE outfit_items ADD COLUMN layout_json TEXT')
+  }
   return db
 }
 

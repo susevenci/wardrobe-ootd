@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS outfit_items (
   garment_id INT NOT NULL,
   slot ENUM('top','bottom','shoes','accessory') NOT NULL,
   sort_order INT NOT NULL DEFAULT 0,
+  layout_json TEXT NULL,
   CONSTRAINT fk_items_outfit FOREIGN KEY (outfit_id) REFERENCES outfits(id) ON DELETE CASCADE,
   CONSTRAINT fk_items_garment FOREIGN KEY (garment_id) REFERENCES garments(id) ON DELETE CASCADE,
   INDEX idx_items_outfit (outfit_id),

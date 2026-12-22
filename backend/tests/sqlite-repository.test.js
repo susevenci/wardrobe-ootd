@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { createSqliteRepository } from '../src/repositories/sqlite.js'
+
+const require = createRequire(import.meta.url)
 
 describe('SQLite 仓储', () => {
   let dir
@@ -165,5 +168,35 @@ describe('SQLite 仓储', () => {
     expect(await r1.listGarments({ userId: 1, offset: 0, limit: 10 })).toEqual({ rows: [], total: 0 })
     r1.close()
     r2.close()
+  })
+
+  it('搭配项持久化 layout_json 并随列表返回', async () => {
+    const user = await repo.createUser({ username: 'u1', email: 'u1@x.com', password_hash: 'h' })
+    const g = await repo.createGarment({ user_id: user.id, name: '衣', image_url: '/uploads/a.png', slot: 'top', color: 'black', season: 'all', occasion: 'all', layer: 'na' })
+    const outfit = await repo.createOutfit({ userId: user.id, name: 'o', season: 'all', occasion: 'all' })
+    const layout = JSON.stringify({ x: 320, y: 290, scale: 0.8, flipH: true })
+    await repo.replaceItems(outfit.id, [{ garment_id: g.id, slot: 'top', sort_order: 0, layout_json: layout }])
+    const items = await repo.listItems(outfit.id)
+    expect(items[0].layout_json).toBe(layout)
+  })
+
+  it('旧 schema 数据库打开时自动补 layout_json 列且旧数据可读', async () => {
+    const { DatabaseSync } = require('node:sqlite')
+    const legacyPath = path.join(dir, 'legacy.db')
+    const raw = new DatabaseSync(legacyPath)
+    raw.exec(`CREATE TABLE outfit_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, outfit_id INTEGER NOT NULL, garment_id INTEGER NOT NULL,
+      slot TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0)`)
+    raw.exec(`INSERT INTO outfit_items (outfit_id, garment_id, slot, sort_order) VALUES (1, 1, 'top', 0)`)
+    raw.close()
+    repo.close()
+    repo = createSqliteRepository(legacyPath)
+    const cols = await repo.listItems(1)
+    expect(cols[0].layout_json).toBeNull()
+    repo.close()
+    const check = new DatabaseSync(legacyPath)
+    expect(check.prepare('PRAGMA table_info(outfit_items)').all().some((c) => c.name === 'layout_json')).toBe(true)
+    check.close()
+    repo = createSqliteRepository(dbPath)
   })
 })
