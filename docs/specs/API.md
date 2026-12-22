@@ -66,22 +66,25 @@
   "season": "autumn",
   "occasion": "work",
   "items": [
-    { "garmentId": 3, "slot": "top", "sortOrder": 0 },
-    { "garmentId": 7, "slot": "top", "sortOrder": 1 },
+    { "garmentId": 3, "slot": "top", "sortOrder": 0, "layout": { "x": 375, "y": 290, "scale": 1, "flipH": false } },
+    { "garmentId": 7, "slot": "top", "sortOrder": 1, "layout": null },
     { "garmentId": 12, "slot": "bottom", "sortOrder": 0 }
   ]
 }
 ```
-校验：所有 `garmentId` 必须属于当前用户。返回搭配详情（含 items，带衣服信息）。
+- `items[].layout`（可选）：该搭配项在自由画布中的位置/缩放/水平翻转，`null` 或缺省表示按自动排版展示。
+  - 结构 `{ x, y, scale, flipH }`：`x` ∈ [0, 750]、`y` ∈ [0, 1000]、`scale` ∈ [0.2, 3] 均为有限数字；`flipH` 为布尔（可缺省，默认 `false`）；仅接受这四个键。
+  - 非法类型、越界或包含其他键返回 400。
+- 校验：所有 `garmentId` 必须属于当前用户。返回搭配详情（含 items，带衣服信息及 `layout`：`{ x, y, scale, flipH }` 或 `null`）。
 
 ### GET /api/outfits
 我的搭配列表，分页。
 
 ### GET /api/outfits/:id
-搭配详情（含分层 items，按 `slot` + `sort_order` 排序，附带每件衣服的字段）。
+搭配详情（含分层 items，按 `slot` + `sort_order` 排序，附带每件衣服的字段与 `layout`）。
 
 ### PUT /api/outfits/:id
-编辑搭配（更新名称与 items，全量替换 items）。
+编辑搭配（更新名称与 items，全量替换 items）。items 结构与 `layout` 校验同 `POST /api/outfits`，响应 item 同样包含 `layout`。
 
 ### DELETE /api/outfits/:id
 删除搭配。

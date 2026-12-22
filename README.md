@@ -31,7 +31,7 @@ npm run seed           # 可选：生成 demo 账号与示例衣物（按当前 
 ```
 
 - 想换/清空本地数据：改 `.env` 的 `SQLITE_PATH`，或直接删除 `backend/data/wardrobe.db`（已 gitignore）。
-- 线上用 MySQL：`.env` 设 `DB_DRIVER=mysql` 与连接信息，先导入建表脚本 `mysql -u root -p < backend/sql/init.sql`。
+- 线上用 MySQL：`.env` 设 `DB_DRIVER=mysql` 与连接信息，新库先导入建表脚本 `mysql -u root -p < backend/sql/init.sql`；已有库升级执行 `backend/sql/migrate-2026-12-21-add-layout.sql`（新增 `outfit_items.layout_json` 列）。
 - 临时演示不想落盘：`DB_DRIVER=memory`（重启清空）。
 
 ### 2. 后端
@@ -76,7 +76,10 @@ npm run test:unit -- --run   # 单元测试
 - 注册登录 + JWT 鉴权 + 按用户隔离数据；SQLite 默认持久化，重启不丢衣柜与搭配
 - 衣柜：单件上传（自动估算名称/部位/颜色/季节/层级，可点「AI 识别标签」）、**批量添加审核台**（一次选多张图 → 自动估算 → 统一设置一键写回 → 逐件确认后并发保存，单件失败可重试）、筛选分页、CRUD
 - 搭配板：四个部位组的有序层栈，支持叠穿（如打底+毛衣+外套、长袜+裙子），调序与保存
-- **整套穿搭合成图**：用 Canvas 把各部位最外层衣物去底后排成一张上身效果图（上装压裤腰、鞋在裤脚前；去底失败自动退化为白底圆角卡片），支持「下载整套图」，并接入搭配板 2×2 预览与「我的搭配」列表
+- **整套穿搭合成图**：用 Canvas 把各部位衣物去底后排成一张上身效果图（上装压裤腰、鞋在裤脚前；去底失败自动退化为白底圆角卡片），支持「下载整套图」，并接入搭配板与「我的搭配」列表
+- **图片清理工作台**：单件添加/编辑、批量审核台、编辑已有衣物三个入口共用，浏览器内自动去底并剔除零散品牌文字/水印，支持橡皮擦/恢复/框选删除与撤销/重做，导出透明底 PNG 作为衣物图
+- **自由搭配画布与布局持久化**：同部位多件衣物全部可见并自动错开，可独立选中、拖动、缩放、左右翻转、调序、重置位置与删除；布局随搭配存入 `outfit_items.layout_json`，旧搭配自动排版兼容，画布、下载 PNG 与「我的搭配」缩略图共用同一布局，所见即所得
+- **多入口单件删除**：画布选中删除（含键盘 Delete/Backspace）、卡组收起态 `×`、展开态「移除」、衣柜点选「加入/移出」切换，均可单独移出一件而不必清空整套
 - 规则推荐：按季节/场合过滤、layer 权重分层、季节目标层数、颜色协调，生成 3 套搭配并可一键载入搭配板微调
 - 设置页（`/settings`）：配置 AI Base URL / API Key，测试连接拉取 `/models` 列表下拉选模型，保存到后端
 
@@ -92,7 +95,7 @@ npm run test:unit -- --run   # 单元测试
 ## 部署
 
 - 前端：Vercel / Netlify，设置 `VITE_API_BASE` 指向后端公网地址
-- 后端：Render / 云主机（Node ≥ 22.5 + pm2），本地/单机可用 SQLite，线上可切 `DB_DRIVER=mysql` 用云数据库；配置 `.env` 中的 DB、JWT 密钥与（可选）AI 变量
+- 后端：Render / 云主机（Node ≥ 22.5 + pm2），本地/单机可用 SQLite，线上可切 `DB_DRIVER=mysql` 用云数据库；配置 `.env` 中的 DB、JWT 密钥与（可选）AI 变量；已有 MySQL 库升级执行 `backend/sql/migrate-2026-12-21-add-layout.sql`（新增 `outfit_items.layout_json` 列，新库直接用 `init.sql`）
 - 环境变量模板见 `backend/.env.example`；`.gitignore` 已排除 `.env`、`node_modules`、`uploads/`
 
 ## Git 说明
