@@ -7,6 +7,7 @@ import GarmentCard from '@/components/GarmentCard.vue'
 import OutfitBoard from '@/components/OutfitBoard.vue'
 import {
   emptyBoard, addToSlot, removeFromSlot, moveInSlot, serialize, deserialize, countItems,
+  setItemLayout, clearItemLayout, clearAllLayouts,
 } from '@/utils/outfit-board'
 import { SEASONS, OCCASIONS } from '@/constants'
 
@@ -64,6 +65,18 @@ function moveItem(slot, from, to) {
   board.value = moveInSlot(board.value, slot, from, to)
 }
 
+function updateItemLayout(slot, garmentId, layout) {
+  board.value = setItemLayout(board.value, slot, garmentId, layout)
+}
+
+function resetItemLayout(slot, garmentId) {
+  board.value = clearItemLayout(board.value, slot, garmentId)
+}
+
+function resetAllLayouts() {
+  board.value = clearAllLayouts(board.value)
+}
+
 function clearBoard() {
   board.value = emptyBoard()
   editingId.value = null
@@ -103,7 +116,7 @@ async function save() {
     <div class="head">
       <div>
         <h1>{{ editingId ? '编辑搭配' : '搭配板' }}</h1>
-        <p class="sub">点击左侧衣物加入对应部位；卡组可滑动或滚轮查看各层，点「展开」看叠穿顺序</p>
+        <p class="sub">点击左侧衣物加入/移出；画布可拖动、缩放、翻转，点选后可删除</p>
       </div>
       <router-link to="/outfits" class="ghost btn-link">我的搭配</router-link>
     </div>
@@ -138,7 +151,15 @@ async function save() {
           </div>
         </div>
 
-        <OutfitBoard :board="board" :name="name" @move="moveItem" @remove="removeItem" />
+        <OutfitBoard
+          :board="board"
+          :name="name"
+          @move="moveItem"
+          @remove="removeItem"
+          @update-layout="updateItemLayout"
+          @reset-layout="resetItemLayout"
+          @reset-all-layout="resetAllLayouts"
+        />
 
         <p v-if="error" class="error">{{ error }}</p>
         <div class="actions">

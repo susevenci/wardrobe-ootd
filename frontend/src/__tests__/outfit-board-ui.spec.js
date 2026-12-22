@@ -1,47 +1,46 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import OutfitBoard from '@/components/OutfitBoard.vue'
+import OutfitStage from '@/components/OutfitStage.vue'
 
 const g = (id, name) => ({ id, name, image_url: `/uploads/${id}.jpg` })
-const board = {
-  top: [g(1, '打底衫'), g(2, '毛衣'), g(3, '外套')],
-  bottom: [g(4, '西裤')],
-  shoes: [],
-  accessory: [],
-}
-
-function mountBoard() {
-  return mount(OutfitBoard, {
-    props: { board },
-    global: { stubs: { teleport: true } },
-  })
-}
+const board = { top: [g(1, '打底衫'), g(2, '毛衣'), g(3, '外套')], bottom: [g(4, '西裤')], shoes: [], accessory: [] }
+const mountBoard = () => mount(OutfitBoard, { props: { board }, global: { stubs: { teleport: true } } })
 
 describe('OutfitBoard 编排', () => {
-  it('渲染整套预览卡和四个部位卡组', () => {
-    const wrapper = mountBoard()
-    expect(wrapper.find('.look-card').exists()).toBe(true)
-    expect(wrapper.findAll('.deck')).toHaveLength(4)
-    expect(wrapper.find('.look-pill').text()).toBe('展开 4 件')
+  it('渲染 OutfitStage 画布和四个部位卡组；画布列出全部 4 件', () => {
+    const w = mountBoard()
+    expect(w.find('.stage').exists()).toBe(true)
+    expect(w.findAll('.stage-item')).toHaveLength(4)
+    expect(w.findAll('.deck')).toHaveLength(4)
   })
 
-  it('部位卡组的调序/移除事件带上前缀 slot 向外冒泡', async () => {
-    const wrapper = mountBoard()
-    await wrapper.findAll('.deck-pill')[0].trigger('click')
-    const slides = wrapper.findAll('.slide-card')
+  it('画布事件带 slot 前缀冒泡到 OutfitBoard；卡组调序/移除保持原参数', async () => {
+    const w = mountBoard()
+    const stage = w.findComponent(OutfitStage)
+    stage.vm.$emit('update-layout', 'top', 3, { x: 10, y: 20, scale: 1, flipH: true })
+    stage.vm.$emit('reset-layout', 'top', 3)
+    stage.vm.$emit('reset-all-layout')
+    await w.vm.$nextTick()
+    expect(w.emitted('update-layout')[0]).toEqual(['top', 3, { x: 10, y: 20, scale: 1, flipH: true }])
+    expect(w.emitted('reset-layout')[0]).toEqual(['top', 3])
+    expect(w.emitted('reset-all-layout')).toHaveLength(1)
+
+    await w.findAll('.deck-pill')[0].trigger('click')
+    const slides = w.findAll('.slide-card')
     await slides[1].find('.slide-btn.inner').trigger('click')
     await slides[1].find('.slide-btn.remove').trigger('click')
-    expect(wrapper.emitted('move')).toEqual([['top', 1, 0]])
-    expect(wrapper.emitted('remove')).toEqual([['top', 2]])
+    expect(w.emitted('move')).toEqual([['top', 1, 0]])
+    expect(w.emitted('remove')).toEqual([['top', 2]])
   })
 
-  it('点整套预览卡“展开 N 件”打开弹层，关闭后收起', async () => {
-    const wrapper = mountBoard()
-    await wrapper.find('.look-pill').trigger('click')
-    expect(wrapper.find('.ov-dialog').exists()).toBe(true)
-    expect(wrapper.find('.ov-title').text()).toBe('整套搭配 · 4 件')
-    expect(wrapper.findAll('.ov-card')).toHaveLength(4)
-    await wrapper.find('.ov-close').trigger('click')
-    expect(wrapper.find('.ov-dialog').exists()).toBe(false)
+  it('点画布「展开 N 件」打开整套弹层，关闭后收起', async () => {
+    const w = mountBoard()
+    await w.find('.stage-expand').trigger('click')
+    expect(w.find('.ov-dialog').exists()).toBe(true)
+    expect(w.find('.ov-title').text()).toBe('整套搭配 · 4 件')
+    expect(w.findAll('.ov-card')).toHaveLength(4)
+    await w.find('.ov-close').trigger('click')
+    expect(w.find('.ov-dialog').exists()).toBe(false)
   })
 })
