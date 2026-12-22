@@ -1,11 +1,12 @@
 <script setup>
-import { ref, reactive, watch, onMounted } from 'vue'
+import { ref, reactive, watch, onMounted, onBeforeUnmount } from 'vue'
 import { garmentsApi } from '@/api/garments'
 import { aiApi } from '@/api/ai'
 import { estimateGarment } from '@/utils/garment-estimate'
 import { compressImageFile } from '@/utils/image-compress'
 import { SLOTS, SEASONS, OCCASIONS, LAYERS, COLORS, COLOR_LABELS } from '@/constants'
 import { resolveImageUrl } from '@/utils/image'
+import ImageCleanupDialog from '@/components/ImageCleanupDialog.vue'
 
 const props = defineProps({
   garment: { type: Object, default: null },
@@ -27,6 +28,17 @@ const touched = reactive({ name: false, slot: false, color: false, season: false
 const aiEnabled = ref(false)
 const aiBusy = ref(false)
 const aiMsg = ref('')
+const cleanupOpen = ref(false)
+const cleanupSource = ref(null)
+
+// 只记录本组件创建的 blob URL；服务端图片 URL 不在此管理。
+let ownedPreviewUrl = null
+
+function revokeOwnedPreview() {
+  if (!ownedPreviewUrl) return
+  try { URL.revokeObjectURL(ownedPreviewUrl) } catch { /* ignore */ }
+  ownedPreviewUrl = null
+}
 
 function resetTouched() {
   for (const f of FIELDS) touched[f] = false
@@ -35,6 +47,7 @@ function resetTouched() {
 watch(
   () => props.garment,
   (g) => {
+    revokeOwnedPreview()
     form.value = g
       ? { name: g.name, slot: g.slot, color: g.color, season: g.season, occasion: g.occasion, layer: g.layer }
       : empty()
@@ -56,13 +69,44 @@ onMounted(async () => {
   }
 })
 
+onBeforeUnmount(revokeOwnedPreview)
+
 async function onImageChange(e) {
   const file = e.target.files[0]
   if (!file) return
-  if (typeof URL.createObjectURL === 'function') preview.value = URL.createObjectURL(file)
+  revokeOwnedPreview()
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const url = URL.createObjectURL(file)
+      ownedPreviewUrl = url
+      preview.value = url
+    } catch {
+      // 预览生成失败不阻塞上传与估算
+    }
+  }
   const compressed = await compressImageFile(file).catch(() => file)
   image.value = compressed
   if (!props.garment) await autoEstimate(compressed)
+}
+
+function openCleanup() {
+  cleanupSource.value = image.value || preview.value
+  cleanupOpen.value = true
+}
+
+function onCleanupConfirm(file) {
+  cleanupOpen.value = false
+  revokeOwnedPreview()
+  image.value = file
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const url = URL.createObjectURL(file)
+      ownedPreviewUrl = url
+      preview.value = url
+    } catch {
+      // 预览生成失败不影响保存清理后的文件
+    }
+  }
 }
 
 async function autoEstimate(file) {
@@ -142,7 +186,8 @@ async function submit() {
         <span v-if="!preview">+ 上传图片</span>
         <input type="file" accept="image/*" @change="onImageChange" hidden>
       </label>
-      <p class="tip">点击更换图片（≤5MB），会自动估算标签</p>
+      <button type="button" class="cleanup-btn" :disabled="!preview" @click="openCleanup">清理图片</button>
+      <p class="tip">点击更换图片（≤5MB），会自动估算标签；可点「清理图片」去底、去文字水印</p>
       <button
         v-if="aiEnabled && image"
         type="button"
@@ -194,6 +239,13 @@ async function submit() {
         <button type="submit" class="primary" :disabled="loading">{{ loading ? '保存中…' : '保存' }}</button>
       </div>
     </div>
+
+    <ImageCleanupDialog
+      :open="cleanupOpen"
+      :source="cleanupSource"
+      @confirm="onCleanupConfirm"
+      @cancel="cleanupOpen = false"
+    />
   </form>
 </template>
 
@@ -202,9 +254,13 @@ async function submit() {
 .upload { text-align: center; }
 .preview {
   display: grid; place-items: center; width: 100%; aspect-ratio: 3/4; cursor: pointer;
-  background: var(--brand-soft) center/cover no-repeat; border: 1px dashed var(--brand);
+  background: var(--brand-soft) center/contain no-repeat; border: 1px dashed var(--brand);
   border-radius: 14px; color: var(--brand); font-size: 14px;
 }
+.cleanup-btn {
+  width: 100%; margin-top: 8px; background: var(--brand-soft); color: var(--brand);
+}
+.cleanup-btn:disabled { opacity: 0.6; }
 .tip { font-size: 12px; color: var(--muted); }
 .ai-btn {
   width: 100%; border: 0; border-radius: 9px; padding: 8px 10px; font-size: 13px; font-weight: 600;

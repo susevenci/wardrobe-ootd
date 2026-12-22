@@ -5,6 +5,7 @@ import { aiApi } from '@/api/ai'
 import { estimateGarment } from '@/utils/garment-estimate'
 import { compressImageFile } from '@/utils/image-compress'
 import { SLOTS, COLORS, COLOR_LABELS, SEASONS, OCCASIONS, LAYERS } from '@/constants'
+import ImageCleanupDialog from '@/components/ImageCleanupDialog.vue'
 
 const emit = defineEmits(['saved', 'cancel'])
 
@@ -19,6 +20,8 @@ const saving = ref(false)
 const savedCount = ref(0)
 const dragging = ref(false)
 const fileInput = ref(null)
+const cleanupRow = ref(null)
+const cleanupSource = ref(null)
 
 let keySeed = 0
 const previewUrls = new Set()
@@ -216,6 +219,39 @@ function removeRow(row) {
   }
 }
 
+async function openRowCleanup(row) {
+  // 等压缩/本地估算结束，避免清理结果被 addFiles 回写的 row.file 覆盖。
+  try { await row._estimating } catch { /* ignore */ }
+  cleanupSource.value = row.file
+  cleanupRow.value = row
+}
+
+function closeRowCleanup() {
+  cleanupRow.value = null
+  cleanupSource.value = null
+}
+
+function onRowCleanupConfirm(file) {
+  const row = cleanupRow.value
+  if (!row) return
+  row.file = file
+  if (row.preview) {
+    try { URL.revokeObjectURL(row.preview) } catch { /* ignore */ }
+    previewUrls.delete(row.preview)
+    row.preview = ''
+  }
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const url = URL.createObjectURL(file)
+      row.preview = url
+      previewUrls.add(url)
+    } catch {
+      // 预览生成失败不影响保存清理后的文件
+    }
+  }
+  closeRowCleanup()
+}
+
 async function runPool(items, limit, worker) {
   let idx = 0
   const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -323,7 +359,9 @@ async function save() {
 
       <div class="batch-list">
         <div v-for="row in rows" :key="row.key" class="batch-row">
-          <div class="thumb" :style="row.preview ? { backgroundImage: `url('${row.preview}')` } : {}"></div>
+          <div class="thumb">
+            <img v-if="row.preview" class="thumb-img" :src="row.preview" alt="">
+          </div>
           <div class="row-fields">
             <input
               v-model="row.name"
@@ -351,6 +389,13 @@ async function save() {
             </div>
           </div>
           <span class="status-badge" :class="`st-${row.status}`">{{ statusText(row) }}</span>
+          <button
+            type="button"
+            class="row-clean-btn"
+            :disabled="saving || row.status === 'saved' || row.status === 'saving'"
+            :aria-label="`清理「${row.name}」的图片`"
+            @click="openRowCleanup(row)"
+          >清理</button>
           <button type="button" class="remove-btn" title="移除" @click="removeRow(row)">×</button>
         </div>
       </div>
@@ -373,6 +418,13 @@ async function save() {
         {{ saveLabel }}
       </button>
     </div>
+
+    <ImageCleanupDialog
+      :open="Boolean(cleanupRow)"
+      :source="cleanupSource"
+      @confirm="onRowCleanupConfirm"
+      @cancel="closeRowCleanup"
+    />
   </div>
 </template>
 
@@ -401,10 +453,11 @@ async function save() {
 
 .batch-list { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; padding-right: 2px; }
 .batch-row {
-  display: grid; grid-template-columns: 52px 1fr auto auto; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px;
   padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
 }
-.thumb { width: 52px; aspect-ratio: 3/4; border-radius: 8px; background: var(--brand-soft) center/cover no-repeat; }
+.thumb { width: 52px; aspect-ratio: 3/4; border-radius: 8px; background: var(--brand-soft); overflow: hidden; }
+.thumb-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .row-fields { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .name-input { width: 100%; box-sizing: border-box; font-size: 14px; }
 .row-selects { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -416,6 +469,10 @@ async function save() {
 .status-badge.st-ai-failed { background: #fdf3e4; color: #a66a1f; }
 .status-badge.st-error { background: #fbeae7; color: #c0392b; white-space: normal; max-width: 180px; }
 .status-badge.st-saved { background: #eef6ef; color: #3a6b45; }
+.row-clean-btn {
+  background: var(--brand-soft); color: var(--brand); font-size: 12px;
+  padding: 6px 10px; white-space: nowrap;
+}
 .remove-btn {
   border: 0; background: transparent; color: var(--muted); font-size: 18px;
   width: 28px; height: 28px; border-radius: 8px;
@@ -430,8 +487,11 @@ button.small { padding: 6px 10px; font-size: 12px; }
 .ghost { background: var(--brand-soft); color: var(--brand); }
 button:disabled { opacity: 0.55; cursor: default; }
 @media (max-width: 640px) {
-  .batch-row { grid-template-columns: 44px 1fr auto; }
-  .status-badge { grid-column: 2; justify-self: start; }
-  .remove-btn { grid-column: 3; grid-row: 1; }
+  .batch-row { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
+  .thumb { grid-column: 1; grid-row: 1; }
+  .row-fields { grid-column: 2; grid-row: 1; }
+  .status-badge { grid-column: 2; grid-row: 2; justify-self: start; }
+  .row-clean-btn { grid-column: 3; grid-row: 1; }
+  .remove-btn { grid-column: 4; grid-row: 1; }
 }
 </style>

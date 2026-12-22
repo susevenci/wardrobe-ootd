@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import GarmentBatchForm from '@/components/GarmentBatchForm.vue'
 import { garmentsApi } from '@/api/garments'
 import { aiApi } from '@/api/ai'
+import { compressImageFile } from '@/utils/image-compress'
 
 vi.mock('@/utils/garment-estimate', () => ({
   estimateGarment: vi.fn(async (f) => ({
@@ -27,6 +28,13 @@ vi.mock('@/api/garments', () => ({
 vi.mock('@/api/ai', () => ({
   aiApi: { getSettings: vi.fn(), recognize: vi.fn() },
 }))
+
+const cleanFile = new File(['png'], 'coat-clean.png', { type: 'image/png' })
+const DialogStub = {
+  name: 'ImageCleanupDialog', props: ['open', 'source'], emits: ['confirm', 'cancel'],
+  setup(_, { emit }) { return { confirm: () => emit('confirm', cleanFile) } },
+  template: '<button class="stub-clean-confirm" @click="confirm">confirm</button>',
+}
 
 const pickFiles = async (wrapper, files) => {
   const input = wrapper.find('input[type="file"]')
@@ -165,5 +173,20 @@ describe('GarmentBatchForm 批量添加审核台', () => {
     expect(row.find('input[type="text"]').element.value).toBe('黑色毛领外套')
     expect(row.find('[data-field="season"]').element.value).toBe('winter')
     expect(row.text()).toContain('AI 识别')
+  })
+
+  it('行内清理：等待估算后用清理后的 PNG 替换 row.file，保存提交 PNG 且标签不变', async () => {
+    const w = mount(GarmentBatchForm, { global: { stubs: { ImageCleanupDialog: DialogStub } } })
+    await flushPromises()
+    await pickFiles(w, [new File(['a'], '裤子.png', { type: 'image/png' })])
+    const nameBefore = w.find('.batch-row input[type="text"]').element.value
+    await w.find('.row-clean-btn').trigger('click')
+    await w.find('.stub-clean-confirm').trigger('click')
+    expect(w.find('.batch-row input[type="text"]').element.value).toBe(nameBefore)
+    await findButton(w, '全部保存').trigger('click'); await flushPromises()
+    const sent = garmentsApi.create.mock.calls[0][0].get('image')
+    expect(sent.type).toBe('image/png')
+    expect(sent.name).toBe('coat-clean.png')
+    expect(compressImageFile).toHaveBeenCalledTimes(1)
   })
 })
