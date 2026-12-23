@@ -56,6 +56,48 @@ it('buildManualMask：erase/restore/rect 生效，upto 模拟撤销重做', () =
   expect(m3[22 * 40 + 22]).toBe(1)
 })
 
+it('buildManualMask：keep-rect 只保留框内、擦除框外，且 upto 支持撤销重做', () => {
+  const ops = [
+    { type: 'keep-rect', x: 10, y: 10, w: 20, h: 20 },
+    { type: 'erase', points: [{ x: 12, y: 12 }], radius: 2 },
+  ]
+  const m1 = buildManualMask(40, 40, ops, 1)
+  expect(m1[20 * 40 + 20]).toBe(0) // 框内保留
+  expect(m1[5 * 40 + 5]).toBe(1)   // 框外擦除
+  expect(m1[35 * 40 + 35]).toBe(1)
+  const m2 = buildManualMask(40, 40, ops, 2)
+  expect(m2[12 * 40 + 12]).toBe(1) // 后续橡皮擦可继续修边
+  expect(m2[20 * 40 + 20]).toBe(0)
+})
+
+it('buildManualMask：keep-polygon 沿多边形只保留选区内、擦除选区外', () => {
+  const ops = [
+    { type: 'keep-polygon', points: [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 20, y: 30 }] },
+  ]
+  const m = buildManualMask(40, 40, ops, 1)
+  expect(m[15 * 40 + 20]).toBe(0) // 三角形内部保留
+  expect(m[25 * 40 + 20]).toBe(0)
+  expect(m[5 * 40 + 20]).toBe(1)  // 三角形上方擦除
+  expect(m[35 * 40 + 20]).toBe(1) // 三角形下方擦除
+  expect(m[15 * 40 + 35]).toBe(1) // 三角形右侧擦除
+})
+
+it('buildManualMask：keep 操作后 restore 可恢复选区内被擦掉的部分，退化操作不改遮罩', () => {
+  const ops = [
+    { type: 'keep-rect', x: 5, y: 5, w: 20, h: 20 },
+    { type: 'restore', points: [{ x: 30, y: 30 }], radius: 2 },
+  ]
+  const m = buildManualMask(40, 40, ops, 2)
+  expect(m[30 * 40 + 30]).toBe(0) // 框外被 restore 恢复为前景
+  expect(m[2 * 40 + 2]).toBe(1)   // 其余框外仍擦除
+
+  const degenerate = buildManualMask(40, 40, [
+    { type: 'keep-rect', x: 5, y: 5, w: 0, h: 0 },
+    { type: 'keep-polygon', points: [{ x: 1, y: 1 }, { x: 2, y: 2 }] },
+  ], 2)
+  expect(degenerate[2 * 40 + 2]).toBe(0) // 非法参数不改变遮罩
+})
+
 it('applyMasksToImageData：自动去底与手动擦除都变透明，restore 不能恢复自动去底的背景', () => {
   const W = 4, H = 1
   const rgba = new Uint8ClampedArray(W * H * 4).fill(200)

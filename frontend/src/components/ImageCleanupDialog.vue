@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   EXPORT_MAX_SIDE,
   applyMasksToImageData,
@@ -33,6 +33,8 @@ const statusText = ref('')
 const drag = ref(null)
 const hasForeground = ref(false)
 const previewRef = ref(null)
+const lassoPoints = ref([])
+const lassoCursor = ref(null)
 
 let loadSeq = 0
 let currentImage = null
@@ -89,6 +91,8 @@ function resetState() {
   ops.value = []
   cursor.value = 0
   drag.value = null
+  lassoPoints.value = []
+  lassoCursor.value = null
   loading.value = false
   error.value = ''
   statusText.value = ''
@@ -231,15 +235,48 @@ function syncHasForeground(manualMask) {
 }
 
 function drawDrag(ctx) {
+  // 套索进行中：绘制顶点折线与橡皮筋预览
+  const pts = lassoPoints.value
+  if (pts.length) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(154, 82, 56, 0.95)'
+    ctx.lineWidth = Math.max(2, (working.value?.width || 640) / 320)
+    ctx.setLineDash([8, 6])
+    ctx.beginPath()
+    ctx.moveTo(pts[0].x, pts[0].y)
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+    if (lassoCursor.value) ctx.lineTo(lassoCursor.value.x, lassoCursor.value.y)
+    if (pts.length >= 3) ctx.closePath()
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = '#fff8ee'
+    for (const p of pts) {
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, Math.max(4, (working.value?.width || 640) / 160), 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
   const current = drag.value
   if (!current) return
-  const erasing = current.type === 'erase'
+  const erasing = current.type === 'erase' || current.type === 'rect'
+  const keeping = current.type === 'keep-rect'
   ctx.save()
-  ctx.fillStyle = erasing ? 'rgba(255, 96, 64, 0.2)' : 'rgba(48, 176, 128, 0.22)'
-  ctx.strokeStyle = erasing ? 'rgba(198, 58, 32, 0.85)' : 'rgba(24, 132, 94, 0.85)'
+  ctx.fillStyle = erasing
+    ? 'rgba(255, 96, 64, 0.2)'
+    : keeping
+      ? 'rgba(95, 102, 72, 0.22)'
+      : 'rgba(48, 176, 128, 0.22)'
+  ctx.strokeStyle = erasing
+    ? 'rgba(198, 58, 32, 0.85)'
+    : keeping
+      ? 'rgba(95, 102, 72, 0.95)'
+      : 'rgba(24, 132, 94, 0.85)'
   ctx.lineWidth = erasing ? 2 : 1.5
 
-  if (current.type === 'rect') {
+  if (current.type === 'rect' || keeping) {
     const x = Math.min(current.start.x, current.current.x)
     const y = Math.min(current.start.y, current.current.y)
     const w = Math.abs(current.current.x - current.start.x)
@@ -347,17 +384,55 @@ function releasePointer(e) {
   }
 }
 
+function closeLasso() {
+  const points = lassoPoints.value
+  if (points.length < 3) return
+  commitOp({ type: 'keep-polygon', points: points.map((p) => ({ x: p.x, y: p.y })) })
+  lassoPoints.value = []
+  lassoCursor.value = null
+  renderPreview()
+}
+
+function clearLasso() {
+  lassoPoints.value = []
+  lassoCursor.value = null
+  renderPreview()
+}
+
+function addLassoPoint(e) {
+  const point = toImagePoint(e)
+  if (!point) return
+  const points = lassoPoints.value
+  // 点回起点附近即闭合（阈值按图片像素比例缩放）
+  const threshold = Math.max(8, (working.value?.width || 640) * 0.018)
+  if (points.length >= 3 && Math.hypot(point.x - points[0].x, point.y - points[0].y) <= threshold) {
+    closeLasso()
+    return
+  }
+  lassoPoints.value = [...points, point]
+  renderPreview()
+}
+
+function selectTool(name) {
+  tool.value = name
+  if (name !== 'lasso') clearLasso()
+}
+
 function onPointerDown(e) {
   if (!working.value || loading.value || error.value) return
   const point = toImagePoint(e)
   if (!point) return
+  if (tool.value === 'lasso') {
+    addLassoPoint(e)
+    return
+  }
   try {
     previewRef.value?.setPointerCapture?.(e.pointerId)
   } catch {
     // jsdom 或部分浏览器不支持捕获时继续用普通事件。
   }
-  if (tool.value === 'rect') {
-    drag.value = { type: 'rect', start: point, current: point }
+  if (tool.value === 'rect' || tool.value === 'keep-rect') {
+    drag.value = { type: tool.value, start: point, current: point }
   } else {
     drag.value = { type: tool.value, points: [point], radius: brush.value }
   }
@@ -365,10 +440,17 @@ function onPointerDown(e) {
 }
 
 function onPointerMove(e) {
+  if (tool.value === 'lasso') {
+    if (lassoPoints.value.length) {
+      lassoCursor.value = toImagePoint(e)
+      renderPreview()
+    }
+    return
+  }
   if (!drag.value) return
   const point = toImagePoint(e)
   if (!point) return
-  if (drag.value.type === 'rect') {
+  if (drag.value.type === 'rect' || drag.value.type === 'keep-rect') {
     drag.value.current = point
   } else {
     const points = drag.value.points
@@ -385,13 +467,13 @@ function onPointerUp(e) {
   if (!current) return
   releasePointer(e)
   const point = toImagePoint(e) || current.current || current.points?.[0]
-  if (current.type === 'rect') {
+  if (current.type === 'rect' || current.type === 'keep-rect') {
     const end = point || current.start
     const x = Math.min(current.start.x, end.x)
     const y = Math.min(current.start.y, end.y)
     const w = Math.abs(end.x - current.start.x)
     const h = Math.abs(end.y - current.start.y)
-    if (w > 0 && h > 0) commitOp({ type: 'rect', x, y, w, h })
+    if (w > 0 && h > 0) commitOp({ type: current.type, x, y, w, h })
   } else if (current.points?.length) {
     const points = [...current.points]
     const last = points[points.length - 1]
@@ -535,7 +617,24 @@ function cancel() {
   emit('cancel')
 }
 
+function onDialogKeydown(e) {
+  if (!props.open || tool.value !== 'lasso' || !lassoPoints.value.length) return
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    closeLasso()
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    clearLasso()
+  }
+}
+
+onMounted(() => {
+  if (typeof document !== 'undefined') document.addEventListener('keydown', onDialogKeydown)
+})
+
 onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('keydown', onDialogKeydown)
+  loadSeq += 1
   loadSeq += 1
   if (currentImage) {
     currentImage.onload = null
@@ -567,7 +666,7 @@ onBeforeUnmount(() => {
             :class="{ 'is-active': tool === 'eraser' }"
             type="button"
             :aria-pressed="tool === 'eraser'"
-            @click="tool = 'eraser'"
+            @click="selectTool('eraser')"
           >
             橡皮擦
           </button>
@@ -576,7 +675,7 @@ onBeforeUnmount(() => {
             :class="{ 'is-active': tool === 'restore' }"
             type="button"
             :aria-pressed="tool === 'restore'"
-            @click="tool = 'restore'"
+            @click="selectTool('restore')"
           >
             恢复
           </button>
@@ -585,9 +684,31 @@ onBeforeUnmount(() => {
             :class="{ 'is-active': tool === 'rect' }"
             type="button"
             :aria-pressed="tool === 'rect'"
-            @click="tool = 'rect'"
+            @click="selectTool('rect')"
           >
-            矩形
+            矩形擦除
+          </button>
+          <button
+            class="cleanup-tool cleanup-tool-keep-rect"
+            :class="{ 'is-active': tool === 'keep-rect' }"
+            type="button"
+            :aria-pressed="tool === 'keep-rect'"
+            title="拖拽框出衣服，只保留框内、删掉框外背景"
+            @click="selectTool('keep-rect')"
+          >
+            <BaseIcon name="expand" size="14px" />
+            <span>保留框</span>
+          </button>
+          <button
+            class="cleanup-tool cleanup-tool-lasso"
+            :class="{ 'is-active': tool === 'lasso' }"
+            type="button"
+            :aria-pressed="tool === 'lasso'"
+            title="沿衣服轮廓依次点击，点回起点或双击闭合，只保留选区内"
+            @click="selectTool('lasso')"
+          >
+            <BaseIcon name="magic-wand" size="14px" />
+            <span>套索抠图</span>
           </button>
 
           <label class="cleanup-brush-field">
@@ -634,7 +755,27 @@ onBeforeUnmount(() => {
             <BaseIcon name="refresh" size="14px" />
             <span>恢复原图</span>
           </button>
+
+          <template v-if="tool === 'lasso' && lassoPoints.length">
+            <button
+              class="cleanup-action cleanup-lasso-close"
+              type="button"
+              :disabled="lassoPoints.length < 3"
+              @click="closeLasso"
+            >
+              <BaseIcon name="check" size="14px" />
+              <span>完成抠图 ({{ lassoPoints.length }} 点)</span>
+            </button>
+            <button class="cleanup-action cleanup-lasso-clear" type="button" @click="clearLasso">
+              <BaseIcon name="close" size="14px" />
+              <span>取消套索</span>
+            </button>
+          </template>
         </div>
+
+        <p v-if="tool === 'lasso'" class="cleanup-message cleanup-lasso-hint">
+          套索抠图：沿衣服轮廓依次点击添加锚点，点回起点、双击或按 Enter 闭合；只保留选区内，随后可用橡皮擦/恢复修边。
+        </p>
 
         <div class="cleanup-stage">
           <canvas
@@ -647,6 +788,7 @@ onBeforeUnmount(() => {
             @pointermove.prevent="onPointerMove"
             @pointerup.prevent="onPointerUp"
             @pointercancel="onPointerCancel"
+            @dblclick.prevent="closeLasso"
           />
         </div>
 
@@ -856,6 +998,31 @@ onBeforeUnmount(() => {
 
 .cleanup-status {
   color: var(--muted, #7a736b);
+}
+
+.cleanup-lasso-hint {
+  margin: 0 2px 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  line-height: 1.6;
+}
+
+.cleanup-lasso-close {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff8ee;
+}
+
+.cleanup-lasso-close:hover:not(:disabled) {
+  background: var(--brand-strong);
+  color: #fff8ee;
+}
+
+.cleanup-lasso-close:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .cleanup-footer {

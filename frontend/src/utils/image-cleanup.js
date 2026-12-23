@@ -210,9 +210,41 @@ const finitePoint = (point) => {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null
 }
 
+/** 扫描线（奇偶规则）填充多边形内部，支持凹多边形；0=保留，1=擦除由调用方决定 */
+function fillPolygon(out, W, H, points, value) {
+  let minY = H
+  let maxY = -1
+  for (const p of points) {
+    if (p.y < minY) minY = p.y
+    if (p.y > maxY) maxY = p.y
+  }
+  const y0 = Math.max(0, Math.floor(minY))
+  const y1 = Math.min(H - 1, Math.ceil(maxY))
+  for (let py = y0; py <= y1; py++) {
+    const sy = py + 0.5
+    const xs = []
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[j]
+      const b = points[i]
+      if ((a.y <= sy && b.y > sy) || (b.y <= sy && a.y > sy)) {
+        const t = (sy - a.y) / (b.y - a.y)
+        xs.push(a.x + t * (b.x - a.x))
+      }
+    }
+    xs.sort((p, q) => p - q)
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const left = Math.max(0, Math.ceil(xs[k] - 0.5))
+      const right = Math.min(W - 1, Math.floor(xs[k + 1] - 0.5))
+      for (let px = left; px <= right; px++) out[py * W + px] = value
+    }
+  }
+}
+
 /**
  * 在 manualMask 上重放一个操作，返回新 mask；1=手动擦除，0=可恢复。
  * erase/restore 用半径步长插值出连续胶囊，rect 直接填矩形。
+ * keep-rect / keep-polygon 为「抠图」：整幅先置为擦除，再把选区内置为保留，
+ * 之后可继续用 erase/restore 修边；非法参数不改变现有遮罩。
  */
 export function applyOperation(manualMask, width, height, op) {
   const W = toDimension(width)
@@ -222,6 +254,31 @@ export function applyOperation(manualMask, width, height, op) {
   const limit = Math.min(manualMask.length, out.length)
   for (let i = 0; i < limit; i++) out[i] = manualMask[i] === 1 ? 1 : 0
   if (!op) return out
+
+  if (op.type === 'keep-rect') {
+    const x = Number(op.x)
+    const y = Number(op.y)
+    const w = Number(op.w)
+    const h = Number(op.h)
+    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return out
+    out.fill(1)
+    const x0 = Math.max(0, Math.floor(x))
+    const y0 = Math.max(0, Math.floor(y))
+    const x1 = Math.min(W, Math.ceil(x + w))
+    const y1 = Math.min(H, Math.ceil(y + h))
+    for (let py = y0; py < y1; py++) {
+      for (let px = x0; px < x1; px++) out[py * W + px] = 0
+    }
+    return out
+  }
+
+  if (op.type === 'keep-polygon') {
+    const points = (Array.isArray(op.points) ? op.points : []).map(finitePoint).filter(Boolean)
+    if (points.length < 3) return out
+    out.fill(1)
+    fillPolygon(out, W, H, points, 0)
+    return out
+  }
 
   if (op.type === 'rect') {
     const x = Number(op.x)
