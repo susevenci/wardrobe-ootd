@@ -83,12 +83,25 @@ npm run test:unit -- --run   # 单元测试
 - 规则推荐：按季节/场合过滤、layer 权重分层、季节目标层数、颜色协调，生成 3 套搭配并可一键载入搭配板微调
 - 设置页（`/settings`）：配置 AI Base URL / API Key，测试连接拉取 `/models` 列表下拉选模型，保存到后端
 
-详细规格见 `docs/specs/SPEC.md`，实现计划见 `docs/plans/2026-12-15-wardrobe-implementation.md`。
+详细规格见 `docs/specs/SPEC.md`，实现计划见 `docs/plans/2026-12-15-wardrobe-implementation.md`；界面视觉改版设计见 `docs/superpowers/specs/2026-12-23-wardrobe-ui-revamp-design.md`，实现计划见 `docs/superpowers/plans/2026-12-23-wardrobe-ui-revamp.md`。
+
+## 界面视觉与素材
+
+全站采用「法式复古衣橱 / 时装手账」视觉语言：燕麦奶白纸纹底 + 浓缩咖啡文字 + 陶土棕主色 + 橄榄绿点缀，衬线标题、吊牌、裁缝虚线、衣架与复古插画；含路由转场、滚动显现、卡片错落入场、悬停抬升、弹窗弹性进入、成功 Toast 与 2 个 Lottie 动画，全部尊重 `prefers-reduced-motion`（减少动态偏好下自动关闭循环/位移动画并回退静态图标），并支持键盘焦点、跳过链接与移动端抽屉导航。
+
+| 素材 | 数量 | 来源与许可 | 本地位置 |
+| --- | --- | --- | --- |
+| 图标 | 38 个 SVG | IconScout（22 个，免费）/ Phosphor Icons（16 个，MIT） | `frontend/src/assets/icons/` |
+| Lottie 动画 | 2 个 JSON | IconScout（免费），运行时按品牌色重映射 | `frontend/src/assets/lottie/` |
+| 插画 | 2 张 SVG | Design Circle（免费、无需署名） | `frontend/src/assets/illustrations/` |
+
+- 全部素材已本地化，通过 `frontend/src/utils/icons.js` 的 `?raw` glob 内联打包，图标统一继承 `currentColor`；运行时不请求 IconScout / Google Fonts，断网也能完整显示。
+- 唯一新增运行时依赖为 `lottie-web`（按需动态加载轻量版 `lottie_light`），仅用于首页衣架与保存成功 Toast；减少动态偏好或不支持 IntersectionObserver 的环境自动渲染静态图标兜底。
 
 ## 测试与验证
 
 - 后端：`npm test` —— 56 个测试（鉴权 / 衣柜 CRUD / 搭配叠穿 / 推荐规则 / API E2E / SQLite 持久化与重启重开 / AI 设置与识图代理），全部通过
-- 前端：`npm run test:unit -- --run` —— 99 个测试（auth store / 搭配板层栈逻辑 / 布局 / 整套合成图布局与去底 / AI 设置页 / 本地估算 / 图片压缩 / 批量审核台 / 图片清理 / 自由画布），全部通过
+- 前端：`npm run test:unit -- --run` —— 116 个测试（auth store / 搭配板层栈逻辑 / 布局 / 整套合成图布局与去底 / AI 设置页 / 本地估算 / 图片压缩 / 批量审核台 / 图片清理 / 自由画布 / 图标规范化 / Lottie 降级 / 全局壳与导航 / Toast / 首页 / 衣物卡片 / 推荐页），全部通过
 - 重启持久化冒烟：以临时 SQLite 文件启动后端 → 注册登录、上传衣物、保存搭配 → 关闭进程 → 同一库文件重启 → 重新登录仍能取到衣物与搭配
 - 浏览器 E2E：已用 browser-skill 验证完整闭环（注册→上传→叠穿搭配→保存→推荐→载入搭配板），截图确认视觉正常
 

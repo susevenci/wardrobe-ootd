@@ -3,6 +3,7 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import { resolveBoardItems, SLOT_BOXES, STAGE, moveLayout, scaleLayout } from '@/utils/outfit-layout'
 import { composeOutfit } from '@/utils/outfit-compose'
 import { resolveImageUrl } from '@/utils/image'
+import BaseIcon from '@/components/BaseIcon.vue'
 
 const props = defineProps({
   board: { type: Object, required: true },
@@ -221,9 +222,18 @@ defineExpose({ toBlob })
 <template>
   <section class="outfit-stage-wrap" aria-label="自由搭配画布">
     <div v-if="items.length" class="stage-actions">
-      <button type="button" class="stage-reset-all" @click="emit('reset-all-layout')">自动排版全部</button>
-      <button type="button" class="stage-download" @click="download">下载整套图</button>
-      <button type="button" class="stage-expand" @click="emit('expand-all')">展开 {{ items.length }} 件</button>
+      <button type="button" class="stage-reset-all" @click="emit('reset-all-layout')">
+        <BaseIcon name="refresh" size="15px" />
+        <span>自动排版全部</span>
+      </button>
+      <button type="button" class="stage-download" @click="download">
+        <BaseIcon name="download" size="15px" />
+        <span>下载整套图</span>
+      </button>
+      <button type="button" class="stage-expand" @click="emit('expand-all')">
+        <BaseIcon name="expand" size="15px" />
+        <span>展开 {{ items.length }} 件</span>
+      </button>
     </div>
 
     <div
@@ -266,19 +276,36 @@ defineExpose({ toBlob })
         ></button>
       </div>
 
-      <div v-if="!items.length" class="stage-empty">还没有衣物，从左侧衣柜点选加入，拼出整套搭配</div>
+      <div v-if="!items.length" class="stage-empty">
+        <span class="stage-empty-icon" aria-hidden="true"><BaseIcon name="hanger" size="40px" /></span>
+        <span>还没有衣物，从左侧衣柜点选加入，拼出整套搭配</span>
+      </div>
     </div>
 
     <div v-if="selected" class="stage-toolbar">
-      <span class="toolbar-name">{{ selected.name }}</span>
+      <span class="toolbar-name"><BaseIcon name="move" size="15px" />{{ selected.name }}</span>
       <div class="toolbar-actions">
-        <button type="button" class="act-flip" @click="flip">翻转</button>
-        <button type="button" class="act-zoom-in" @click="zoomIn">放大</button>
-        <button type="button" class="act-zoom-out" @click="zoomOut">缩小</button>
-        <button type="button" class="act-inner" :disabled="innerDisabled" @click="moveInner">内一层</button>
-        <button type="button" class="act-outer" :disabled="outerDisabled" @click="moveOuter">外一层</button>
-        <button type="button" class="act-reset" @click="resetSelected">重置单件</button>
-        <button type="button" class="act-delete" @click="removeSelected">移除</button>
+        <button type="button" class="act-flip" @click="flip">
+          <BaseIcon name="repeat" size="14px" /><span>翻转</span>
+        </button>
+        <button type="button" class="act-zoom-in" @click="zoomIn">
+          <BaseIcon name="zoom-in" size="14px" /><span>放大</span>
+        </button>
+        <button type="button" class="act-zoom-out" @click="zoomOut">
+          <BaseIcon name="zoom-out" size="14px" /><span>缩小</span>
+        </button>
+        <button type="button" class="act-inner" :disabled="innerDisabled" @click="moveInner">
+          <BaseIcon name="layers" size="14px" /><span>内一层</span>
+        </button>
+        <button type="button" class="act-outer" :disabled="outerDisabled" @click="moveOuter">
+          <BaseIcon name="layers" size="14px" /><span>外一层</span>
+        </button>
+        <button type="button" class="act-reset" @click="resetSelected">
+          <BaseIcon name="refresh" size="14px" /><span>重置单件</span>
+        </button>
+        <button type="button" class="act-delete" @click="removeSelected">
+          <BaseIcon name="trash" size="14px" /><span>移除</span>
+        </button>
       </div>
     </div>
   </section>
@@ -297,40 +324,81 @@ defineExpose({ toBlob })
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
+
 .stage-reset-all,
 .stage-download,
 .stage-expand {
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-soft);
   font-size: 12px;
   font-weight: 600;
+  box-shadow: var(--shadow-sm);
   transition: background 0.15s, transform 0.15s;
 }
+
 .stage-expand {
-  color: var(--brand);
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 4px 12px rgba(60, 40, 25, 0.14);
+  color: var(--brand-strong);
+  border-color: var(--line-strong);
 }
+
 .stage-reset-all:hover,
 .stage-download:hover,
 .stage-expand:hover {
   background: var(--brand-soft);
+  color: var(--brand-strong);
 }
+
 .stage-expand:hover {
   transform: translateY(-1px);
 }
 
+/* 裁缝台：细网格 + 虚线内框 + 四角裁缝标记 */
 .stage {
   position: relative;
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #f8f4ee, #f1eae2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(rgba(154, 82, 56, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(154, 82, 56, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
   touch-action: none;
   outline: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 2px solid transparent;
+  border-image: linear-gradient(
+      90deg,
+      var(--brand) 0 12px,
+      transparent 12px calc(100% - 12px),
+      var(--brand) calc(100% - 12px)
+    )
+    1;
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .stage-item {
@@ -338,7 +406,9 @@ defineExpose({ toBlob })
   transform: translate(-50%, -50%);
   touch-action: none;
   cursor: grab;
+  animation: stage-item-in 320ms var(--ease-out) backwards;
 }
+
 .stage-item img {
   display: block;
   width: 100%;
@@ -348,6 +418,7 @@ defineExpose({ toBlob })
   user-select: none;
   filter: drop-shadow(0 8px 14px rgba(60, 40, 25, 0.14));
 }
+
 .stage-item.is-selected {
   outline: 2px dashed var(--brand);
   outline-offset: 4px;
@@ -362,7 +433,8 @@ defineExpose({ toBlob })
   height: 28px;
   border-radius: 50%;
   background: var(--brand);
-  border: 3px solid #fff;
+  border: 3px solid #fff8ee;
+  box-shadow: var(--shadow-sm);
   cursor: nwse-resize;
 }
 
@@ -372,11 +444,25 @@ defineExpose({ toBlob })
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   margin: 0;
   text-align: center;
   font-size: 13px;
   color: var(--muted);
   pointer-events: none;
+}
+
+.stage-empty-icon {
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 
 .stage-toolbar {
@@ -386,45 +472,75 @@ defineExpose({ toBlob })
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 10px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  animation: slide-up-soft var(--dur-base) var(--ease-out);
 }
+
 .toolbar-name {
-  font-size: 13px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 600;
   color: var(--ink);
 }
+
 .toolbar-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
+
 .toolbar-actions button {
-  padding: 6px 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-soft);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, transform 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
+
 .toolbar-actions button:hover:not(:disabled) {
   background: var(--brand-soft);
+  color: var(--brand-strong);
 }
+
 .toolbar-actions button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
 .toolbar-actions .act-delete {
-  color: #b5453b;
+  color: var(--danger);
 }
+
 .toolbar-actions .act-delete:hover:not(:disabled) {
-  background: #fbeceb;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@keyframes stage-item-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -433,6 +549,11 @@ defineExpose({ toBlob })
   .stage-expand,
   .toolbar-actions button {
     transition: none;
+  }
+
+  .stage-item,
+  .stage-toolbar {
+    animation: none;
   }
 }
 </style>

@@ -1,0 +1,68 @@
+/* ============================================================
+   设计 token — 法式复古衣橱 / 时装手账
+   说明：保留旧变量名（--bg/--surface/--ink/--muted/--line/--brand/--brand-soft），
+   各页面既有 scoped CSS 继续可用；新变量在其后追加。
+   ============================================================ */
+:root {
+  /* 背景与表面 */
+  --bg: #f7f0e5;
+  --bg-deep: #efe4d4;
+  --surface: #fffbf4;
+  --surface-2: #fbf5ea;
+  --ink: #2b211b;
+  --ink-soft: #4a3b32;
+  --muted: #6f6258;
+  --line: #e3d5c4;
+  --line-strong: #cdb8a2;
+
+  /* 品牌与语义色 */
+  --brand: #9a5238;
+  --brand-strong: #84432d;
+  --brand-soft: #f1e1d6;
+  --olive: #5f6648;
+  --olive-soft: #e8ebdd;
+  --gold: #c8963e;
+  --rose: #c68e86;
+  --danger: #b5453b;
+  --danger-soft: #fbe9e6;
+  --success: #4f6b45;
+  --success-soft: #eaf1e4;
+
+  /* 圆角与阴影 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 8px rgba(60, 40, 25, 0.06);
+  --shadow-md: 0 12px 28px rgba(60, 40, 25, 0.1);
+  --shadow-lg: 0 24px 60px rgba(60, 40, 25, 0.16);
+
+  /* 字体 */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-sans:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  --font-latin: Georgia, 'Times New Roman', 'Cormorant Garamond', serif;
+
+  /* 间距与布局 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --container: 1240px;
+  --header-h: 72px;
+
+  /* 动效 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-enter: 320ms;
+  --dur-hero: 520ms;
+  --focus-ring: 0 0 0 3px rgba(154, 82, 56, 0.28);
+}

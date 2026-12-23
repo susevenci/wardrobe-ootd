@@ -1,6 +1,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { aiApi } from '@/api/ai'
+import PageHeader from '@/components/PageHeader.vue'
+import BaseIcon from '@/components/BaseIcon.vue'
+import vintageIron from '@/assets/illustrations/vintage-iron.svg'
 
 const saved = ref({
   enabled: false, source: 'none', base_url: '', model: '', has_api_key: false, api_key_masked: '',
@@ -123,89 +126,260 @@ async function reset() {
 </script>
 
 <template>
-  <div class="settings">
-    <div class="head">
-      <h1>设置</h1>
-      <p class="sub">配置 AI 识图（可选），用于添加衣服时自动识别名称与标签</p>
+  <div>
+    <PageHeader
+      eyebrow="PREFERENCES"
+      title="设置"
+      subtitle="配置 AI 识图（可选），用于添加衣服时自动识别名称与标签"
+    />
+
+    <div class="settings-grid">
+      <!-- 左栏：说明卡 -->
+      <section class="card-surface info-card">
+        <div class="info-icon"><BaseIcon name="magic-wand" size="26px" /></div>
+        <h2>AI 识图（可选）</h2>
+        <p class="desc">
+          兼容 OpenAI 接口格式的多模态模型（如豆包方舟、通义千问兼容模式、DeepSeek、OpenAI 等）。
+          不配置也能正常使用，批量添加时会用本地估算（文件名 + 主色）自动填标签。
+        </p>
+
+        <p class="status" :class="{ on: saved.enabled }" data-testid="ai-status">
+          <BaseIcon :name="saved.enabled ? 'check' : 'help'" size="16px" />
+          <span>{{ statusText }}</span>
+        </p>
+
+        <div class="compat">
+          <span class="compat-title">兼容模型</span>
+          <div class="compat-tags">
+            <span class="tag">豆包方舟</span>
+            <span class="tag">通义千问</span>
+            <span class="tag">DeepSeek</span>
+            <span class="tag">OpenAI</span>
+          </div>
+        </div>
+
+        <div class="info-art" aria-hidden="true">
+          <img :src="vintageIron" alt="" />
+        </div>
+      </section>
+
+      <!-- 右栏：表单卡 -->
+      <section class="card-surface form-card">
+        <div class="form-card-head">
+          <span class="eyebrow">CONNECTION</span>
+          <h2>接口配置</h2>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="ai-base-url">Base URL</label>
+          <div class="field-with-icon">
+            <BaseIcon name="link" size="17px" />
+            <input
+              id="ai-base-url"
+              v-model="form.base_url"
+              type="url"
+              placeholder="https://api.openai.com/v1"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="ai-api-key">API Key</label>
+          <div class="field-with-icon">
+            <BaseIcon name="lock" size="17px" />
+            <input
+              id="ai-api-key"
+              v-model="form.api_key"
+              type="password"
+              autocomplete="off"
+              :placeholder="saved.has_api_key ? `${saved.api_key_masked}（留空不修改）` : '输入 API Key'"
+            />
+          </div>
+        </div>
+
+        <div class="test-row">
+          <button type="button" class="btn btn-ghost" :disabled="testing || loading" @click="test">
+            <BaseIcon :name="testing ? 'refresh' : 'link'" size="16px" :class="{ spin: testing }" />
+            <span>{{ testing ? '连接中…' : '测试连接并获取模型' }}</span>
+          </button>
+          <span v-if="testInfo" class="test-ok">
+            <BaseIcon name="check" size="15px" />
+            <span>{{ testInfo }}</span>
+          </span>
+        </div>
+
+        <div v-if="modelOptions.length" class="field">
+          <label class="field-label" for="ai-model">模型</label>
+          <div class="field-with-icon">
+            <BaseIcon name="magic-wand" size="17px" />
+            <select id="ai-model" v-model="form.model">
+              <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
+            </select>
+          </div>
+        </div>
+
+        <p v-if="error" class="notice is-error">
+          <BaseIcon name="warning" size="16px" />
+          <span>{{ error }}</span>
+        </p>
+        <p v-if="message" class="notice is-success">
+          <BaseIcon name="check" size="16px" />
+          <span>{{ message }}</span>
+        </p>
+
+        <div class="actions">
+          <button type="button" class="btn" :disabled="saving || loading" @click="save">
+            <BaseIcon :name="saving ? 'refresh' : 'save'" size="16px" :class="{ spin: saving }" />
+            <span>{{ saving ? '保存中…' : '保存设置' }}</span>
+          </button>
+          <button
+            v-if="saved.source === 'user'"
+            type="button"
+            class="btn btn-ghost"
+            @click="reset"
+          >
+            <BaseIcon name="refresh" size="16px" />
+            <span>恢复 .env 默认</span>
+          </button>
+        </div>
+      </section>
     </div>
-
-    <section class="card">
-      <h2>AI 识图</h2>
-      <p class="desc">
-        兼容 OpenAI 接口格式的多模态模型（如豆包方舟、通义千问兼容模式、DeepSeek、OpenAI 等）。
-        不配置也能正常使用，批量添加时会用本地估算（文件名 + 主色）自动填标签。
-      </p>
-
-      <p class="status" :class="{ on: saved.enabled }" data-testid="ai-status">{{ statusText }}</p>
-
-      <label>Base URL
-        <input v-model="form.base_url" type="url" placeholder="https://api.openai.com/v1" autocomplete="off">
-      </label>
-      <label>API Key
-        <input
-          v-model="form.api_key"
-          type="password"
-          autocomplete="off"
-          :placeholder="saved.has_api_key ? `${saved.api_key_masked}（留空不修改）` : '输入 API Key'"
-        >
-      </label>
-
-      <div class="test-row">
-        <button type="button" class="ghost" :disabled="testing || loading" @click="test">
-          {{ testing ? '连接中…' : '测试连接并获取模型' }}
-        </button>
-        <span v-if="testInfo" class="test-ok">{{ testInfo }}</span>
-      </div>
-
-      <label v-if="modelOptions.length">模型
-        <select v-model="form.model">
-          <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
-        </select>
-      </label>
-
-      <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="message" class="success">{{ message }}</p>
-
-      <div class="actions">
-        <button type="button" class="primary" :disabled="saving || loading" @click="save">
-          {{ saving ? '保存中…' : '保存设置' }}
-        </button>
-        <button v-if="saved.source === 'user'" type="button" class="ghost" @click="reset">恢复 .env 默认</button>
-      </div>
-    </section>
   </div>
 </template>
 
 <style scoped>
-.head { margin-bottom: 24px; }
-h1 { font-size: 28px; margin: 0 0 6px; }
-.sub { color: var(--muted); font-size: 14px; margin: 0; }
-.card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-  padding: 24px; max-width: 640px;
+.settings-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 24px;
+  max-width: 1040px;
+  align-items: start;
 }
-.card h2 { font-size: 18px; margin: 0 0 8px; }
-.desc { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 14px; }
+
+.info-card,
+.form-card {
+  padding: 28px;
+}
+
+.info-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  margin-bottom: 18px;
+}
+
+.info-card h2,
+.form-card-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+}
+
+.desc {
+  margin: 12px 0 18px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
 .status {
-  font-size: 13px; padding: 10px 12px; border-radius: 10px; margin: 0 0 18px;
-  background: var(--bg); border: 1px solid var(--line); color: var(--muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  margin: 0 0 22px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
-.status.on { background: #eef6ef; border-color: #cfe6d2; color: #3a6b45; }
-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
-input, select {
-  display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
-  border: 1px solid var(--line); border-radius: 9px; font-size: 14px; background: #fff;
-  box-sizing: border-box;
+
+.status.on {
+  background: var(--olive-soft);
+  border-color: rgba(95, 102, 72, 0.28);
+  color: var(--olive);
 }
-input:focus, select:focus { outline: none; border-color: var(--brand); }
-.test-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-.test-ok { font-size: 13px; color: #3a6b45; }
-.error { color: #c0392b; font-size: 13px; margin: 0 0 10px; }
-.success { color: #3a6b45; font-size: 13px; margin: 0 0 10px; }
-.actions { display: flex; gap: 10px; margin-top: 8px; }
-button { border: 0; border-radius: 9px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
-.primary { background: var(--brand); color: #fff; }
-.ghost { background: var(--brand-soft); color: var(--brand); }
-button:disabled { opacity: 0.6; }
-@media (max-width: 600px) { .card { padding: 18px; } }
+
+.compat-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.compat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.info-art {
+  display: grid;
+  place-items: center;
+  margin-top: 24px;
+  padding: 12px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.info-art img {
+  width: 150px;
+  height: auto;
+  opacity: 0.9;
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-card-head {
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.form-card-head .eyebrow {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-family: var(--font-latin);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--brand);
+}
+
+.test-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: -4px;
+}
+
+.test-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--success);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

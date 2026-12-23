@@ -81,13 +81,21 @@ function onResetLayout(slot, garmentId) {
 </template>
 
 <style scoped>
-.board { display: flex; flex-direction: column; }
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .decks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
+
 @media (max-width: 700px) {
-  .decks { grid-template-columns: 1fr; }
+  .decks {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

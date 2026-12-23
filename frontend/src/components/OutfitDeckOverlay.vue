@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { buildAllCards, clampIndex, stepActive } from '@/utils/outfit-deck'
 import { resolveImageUrl } from '@/utils/image'
+import BaseIcon from '@/components/BaseIcon.vue'
 
 const WHEEL_LOCK_MS = 220
 
@@ -182,10 +183,13 @@ onBeforeUnmount(() => {
       >
         <header class="ov-head">
           <div>
+            <span class="ov-eyebrow">THE FULL LOOK</span>
             <h2 class="ov-title">整套搭配 · {{ cards.length }} 件</h2>
             <p class="ov-sub">滑动或滚轮查看整套衣服</p>
           </div>
-          <button type="button" class="ov-close" aria-label="关闭" @click="emit('close')">×</button>
+          <button type="button" class="ov-close" aria-label="关闭" @click="emit('close')">
+            <BaseIcon name="close" size="18px" />
+          </button>
         </header>
 
         <div class="ov-stage">
@@ -196,7 +200,9 @@ onBeforeUnmount(() => {
             :disabled="active <= 0"
             aria-label="上一件"
             @click="prev"
-          >‹</button>
+          >
+            <BaseIcon name="arrow-left" size="18px" />
+          </button>
 
           <div ref="trackRef" class="ov-track" @scroll.passive="onTrackScroll" @wheel="onWheel">
             <article
@@ -220,7 +226,9 @@ onBeforeUnmount(() => {
             :disabled="active >= cards.length - 1"
             aria-label="下一件"
             @click="next"
-          >›</button>
+          >
+            <BaseIcon name="arrow-right" size="18px" />
+          </button>
         </div>
 
         <footer class="ov-foot">
@@ -251,8 +259,9 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(30, 24, 20, 0.5);
-  backdrop-filter: blur(3px);
+  background: rgba(43, 33, 27, 0.48);
+  backdrop-filter: blur(6px);
+  animation: backdrop-in 180ms ease-out;
 }
 
 .ov-dialog {
@@ -260,20 +269,56 @@ onBeforeUnmount(() => {
   flex-direction: column;
   width: min(880px, 100%);
   max-height: calc(100vh - 40px);
-  padding: 20px 20px 14px;
-  background: #faf8f5;
-  border-radius: 22px;
-  box-shadow: 0 24px 60px rgba(20, 14, 10, 0.3);
+  padding: 22px 24px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
   outline: none;
+  animation: modal-in 280ms var(--ease-spring);
 }
 
-.ov-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.ov-title { margin: 0 0 4px; font-size: 18px; }
+.ov-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.ov-eyebrow {
+  display: inline-block;
+  font-family: var(--font-latin);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--brand);
+}
+
+.ov-title {
+  margin: 4px 0 4px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+}
+
 .ov-sub { margin: 0; font-size: 12px; color: var(--muted); }
+
 .ov-close {
-  width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%;
-  background: #fff; color: var(--ink); font-size: 20px; line-height: 1;
-  display: grid; place-items: center; padding: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.ov-close:hover {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
 }
 
 .ov-stage { display: flex; align-items: center; gap: 8px; min-height: 0; }
@@ -296,21 +341,23 @@ onBeforeUnmount(() => {
   flex: 0 0 230px;
   scroll-snap-align: center;
   padding: 10px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 8px 20px rgba(60, 40, 25, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 .ov-card.is-active { border-color: var(--brand); }
-.ov-media { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #f7f4f0; }
+.ov-media { position: relative; aspect-ratio: 3 / 4; border-radius: var(--radius-md); overflow: hidden; background: var(--surface-2); }
 .ov-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ov-badge {
-  position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px;
-  font-size: 11px; font-weight: 600; background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: var(--radius-pill);
+  font-size: 11px; font-weight: 600; background: rgba(255, 251, 244, 0.94);
+  color: var(--brand-strong);
+  box-shadow: var(--shadow-sm);
 }
 .ov-name {
   margin: 10px 2px 2px;
+  font-family: var(--font-serif);
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -319,11 +366,17 @@ onBeforeUnmount(() => {
 
 .ov-arrow {
   flex: none;
-  display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
   border: 1px solid var(--line); border-radius: 50%;
-  background: #fff; color: var(--ink); font-size: 20px; line-height: 1;
-  box-shadow: 0 2px 8px rgba(60, 40, 25, 0.1);
+  background: var(--surface); color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
 }
+
+.ov-arrow:hover:not(:disabled) {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+
 .ov-arrow:disabled { opacity: 0.3; box-shadow: none; }
 
 .ov-foot { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 8px; }
@@ -331,7 +384,7 @@ onBeforeUnmount(() => {
 .ov-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ov-dot {
   width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%;
-  background: #d9d2c7; transition: transform 0.15s, background 0.15s;
+  background: var(--line-strong); transition: transform 0.15s, background 0.15s;
 }
 .ov-dot.is-active { background: var(--brand); transform: scale(1.25); }
 
@@ -344,5 +397,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .ov-track { scroll-behavior: auto; }
   .ov-dot { transition: none; }
+  .ov-backdrop, .ov-dialog { animation: none; }
 }
 </style>

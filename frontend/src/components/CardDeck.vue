@@ -2,6 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { buildDeck, clampIndex, stepActive } from '@/utils/outfit-deck'
 import { resolveImageUrl } from '@/utils/image'
+import BaseIcon from '@/components/BaseIcon.vue'
+
+const SLOT_ICONS = {
+  top: 't-shirt',
+  bottom: 'trousers',
+  shoes: 'shoes',
+  accessory: 'handbag',
+}
 
 const PEEK = 12
 const WHEEL_LOCK_MS = 220
@@ -193,11 +201,15 @@ onBeforeUnmount(() => {
     @keydown.right.prevent="next"
   >
     <header class="deck-head">
-      <span class="deck-title">{{ slotLabel }}</span>
+      <span class="deck-title">
+        <BaseIcon :name="SLOT_ICONS[slotKey] || 'hanger'" size="16px" />
+        <span>{{ slotLabel }}</span>
+      </span>
       <span class="deck-count">{{ total }} 件</span>
     </header>
 
     <div v-if="!total" class="deck-empty">
+      <BaseIcon :name="SLOT_ICONS[slotKey] || 'hanger'" size="26px" class="deck-empty-icon" />
       <span class="deck-empty-title">{{ slotLabel }}</span>
       <span class="deck-empty-tip">暂无衣物，从左侧衣柜点选加入</span>
     </div>
@@ -210,7 +222,10 @@ onBeforeUnmount(() => {
         @touchstart.passive="onTouchStart"
         @touchend.passive="onTouchEnd"
       >
-        <button type="button" class="deck-pill" @click="toggleExpand">展开 {{ total }}</button>
+        <button type="button" class="deck-pill" @click="toggleExpand">
+          <BaseIcon name="expand" size="13px" />
+          <span>展开 {{ total }}</span>
+        </button>
         <div class="deck-stage">
           <div class="deck-stack-cards" :style="{ marginLeft: stackMargin }">
             <div
@@ -235,7 +250,9 @@ onBeforeUnmount(() => {
                 class="deck-remove"
                 :aria-label="`移除${front.name}`"
                 @click.stop="emit('remove', front.id)"
-              >×</button>
+              >
+                <BaseIcon name="close" size="14px" />
+              </button>
             </div>
           </div>
           <template v-if="total > 1">
@@ -245,14 +262,18 @@ onBeforeUnmount(() => {
               :disabled="active <= 0"
               aria-label="往内一层"
               @click.stop="prev"
-            >‹</button>
+            >
+              <BaseIcon name="arrow-left" size="14px" />
+            </button>
             <button
               type="button"
               class="deck-arrow next"
               :disabled="active >= total - 1"
               aria-label="往外一层"
               @click.stop="next"
-            >›</button>
+            >
+              <BaseIcon name="arrow-right" size="14px" />
+            </button>
           </template>
         </div>
       </div>
@@ -260,7 +281,10 @@ onBeforeUnmount(() => {
       <!-- 展开态：内搭 → 中间层 → 外套 的横向吸附卡片列 -->
       <div v-else class="deck-expanded">
         <div class="deck-expanded-head">
-          <button type="button" class="deck-pill" @click="toggleExpand">收起</button>
+          <button type="button" class="deck-pill" @click="toggleExpand">
+            <BaseIcon name="close" size="13px" />
+            <span>收起</span>
+          </button>
           <span class="deck-hint">左右滑动 / 滚轮查看</span>
         </div>
         <div class="deck-stage">
@@ -285,14 +309,23 @@ onBeforeUnmount(() => {
                   class="slide-btn inner"
                   :disabled="i === 0"
                   @click.stop="emit('move', i, i - 1)"
-                >← 往里一层</button>
+                >
+                  <BaseIcon name="arrow-left" size="13px" />
+                  <span>往里一层</span>
+                </button>
                 <button
                   type="button"
                   class="slide-btn outer"
                   :disabled="i === deck.length - 1"
                   @click.stop="emit('move', i, i + 1)"
-                >往外一层 →</button>
-                <button type="button" class="slide-btn remove" @click.stop="emit('remove', card.id)">移除</button>
+                >
+                  <span>往外一层</span>
+                  <BaseIcon name="arrow-right" size="13px" />
+                </button>
+                <button type="button" class="slide-btn remove" @click.stop="emit('remove', card.id)">
+                  <BaseIcon name="close" size="13px" />
+                  <span>移除</span>
+                </button>
               </div>
             </article>
           </div>
@@ -303,14 +336,18 @@ onBeforeUnmount(() => {
               :disabled="active <= 0"
               aria-label="往内一层"
               @click.stop="prev"
-            >‹</button>
+            >
+              <BaseIcon name="arrow-left" size="14px" />
+            </button>
             <button
               type="button"
               class="deck-arrow next"
               :disabled="active >= total - 1"
               aria-label="往外一层"
               @click.stop="next"
-            >›</button>
+            >
+              <BaseIcon name="arrow-right" size="14px" />
+            </button>
           </template>
         </div>
       </div>
@@ -336,115 +373,339 @@ onBeforeUnmount(() => {
   position: relative;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 14px 14px 12px;
   outline: none;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.deck:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-.deck.is-expanded { grid-column: 1 / -1; }
 
-.deck-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.deck-title { font-weight: 700; font-size: 15px; }
-.deck-count { font-size: 12px; color: var(--muted); background: var(--bg); padding: 2px 9px; border-radius: 12px; }
+.deck:focus-visible {
+  border-color: var(--brand);
+  box-shadow: var(--focus-ring);
+}
+
+.deck.is-expanded {
+  grid-column: 1 / -1;
+}
+
+.deck-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.deck-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.deck-title :deep(.app-icon) {
+  color: var(--brand);
+}
+
+.deck-count {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+}
 
 .deck-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  aspect-ratio: 4 / 3; padding: 12px; text-align: center; color: var(--muted);
-  border: 1px dashed var(--line); border-radius: 12px;
-  background: linear-gradient(180deg, #fcfaf8, #f7f3ee);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 4 / 3;
+  padding: 12px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
-.deck-empty-title { font-weight: 600; font-size: 13px; color: var(--ink); opacity: 0.55; }
-.deck-empty-tip { font-size: 12px; }
 
-.deck-stack { display: flex; align-items: center; gap: 8px; }
+.deck-empty-icon {
+  color: var(--line-strong);
+}
+
+.deck-empty-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.deck-empty-tip {
+  font-size: 12px;
+}
+
+.deck-stack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .deck-pill {
-  flex: none; border: 0; border-radius: 999px; padding: 6px 10px;
-  font-size: 12px; font-weight: 600; color: var(--ink); background: #eeebe6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface-2);
   transition: background 0.15s, color 0.15s;
 }
-.deck-pill:hover { background: var(--brand-soft); color: var(--brand); }
 
-.deck-stage { position: relative; flex: 1; min-width: 0; }
-.deck-stack-cards { position: relative; aspect-ratio: 3 / 4; }
+.deck-pill:hover {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+
+.deck-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.deck-stack-cards {
+  position: relative;
+  aspect-ratio: 3 / 4;
+}
 
 .deck-card {
-  position: absolute; inset: 0; overflow: hidden; border-radius: 14px;
-  background: #fff; border: 1px solid var(--line);
-  box-shadow: 0 6px 16px rgba(60, 40, 25, 0.1);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
 }
-.deck-card img { display: block; width: 100%; height: 100%; object-fit: contain; background: #f7f4f0; }
-.deck-card.ghost { pointer-events: none; transition: transform 0.2s ease, opacity 0.2s ease; }
-.deck-card.front.is-selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+
+.deck-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface-2);
+}
+
+.deck-card.ghost {
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.deck-card.front.is-selected {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+
 .deck-remove {
-  position: absolute; top: 8px; right: 8px; z-index: 2;
-  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
-  border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94);
-  color: #c0392b; font-size: 16px; line-height: 1;
-  box-shadow: 0 2px 6px rgba(60, 40, 25, 0.12);
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--danger);
+  box-shadow: var(--shadow-sm);
 }
+
+.deck-remove:hover {
+  background: var(--danger-soft);
+}
+
 .deck-layer-badge {
-  position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px;
-  font-size: 11px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand-strong);
+  background: rgba(255, 251, 244, 0.94);
+  box-shadow: var(--shadow-sm);
 }
 
 .deck-arrow {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 40;
-  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
-  border: 1px solid var(--line); border-radius: 50%;
-  background: rgba(255, 255, 255, 0.94); color: var(--ink);
-  font-size: 16px; line-height: 1; box-shadow: 0 2px 6px rgba(60, 40, 25, 0.12);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
 }
+
 .deck-arrow.prev { left: -6px; }
 .deck-arrow.next { right: -6px; }
+.deck-arrow:hover:not(:disabled) { color: var(--brand); border-color: var(--brand); }
 .deck-arrow:disabled { opacity: 0.3; box-shadow: none; }
 
-.deck-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.deck-dot {
-  width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%;
-  background: #d9d2c7; transition: transform 0.15s, background 0.15s;
+.deck-dots {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
 }
-.deck-dot.is-active { background: var(--brand); transform: scale(1.25); }
 
-.deck-expanded-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.deck-hint { font-size: 11px; color: var(--muted); }
+.deck-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.deck-dot.is-active {
+  background: var(--brand);
+  transform: scale(1.25);
+}
+
+.deck-expanded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.deck-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
 
 .deck-track {
-  position: relative; display: flex; gap: 10px; overflow-x: auto;
-  scroll-snap-type: x mandatory; scroll-behavior: smooth;
-  padding: 2px 2px 8px; scrollbar-width: none; overscroll-behavior-x: contain;
+  position: relative;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 2px 2px 8px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
+
 .deck-track::-webkit-scrollbar { display: none; }
 
 .slide-card {
-  flex: 0 0 68%; scroll-snap-align: center;
-  display: flex; flex-direction: column; gap: 8px; padding: 8px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 4px 12px rgba(60, 40, 25, 0.07);
+  flex: 0 0 68%;
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
+
 .slide-card.is-active { border-color: var(--brand); }
 .slide-card.is-selected { box-shadow: 0 0 0 2px var(--brand-soft); }
-.slide-media { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: #f7f4f0; }
-.slide-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.slide-media {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.slide-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .slide-layer {
-  position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 999px;
-  font-size: 10px; font-weight: 600; background: rgba(255, 255, 255, 0.92);
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(255, 251, 244, 0.94);
+  color: var(--brand-strong);
 }
+
 .slide-info { padding: 0 2px; }
-.slide-name { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slide-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.slide-btn {
-  border: 0; border-radius: 7px; padding: 4px 6px;
-  font-size: 10.5px; font-weight: 600; white-space: nowrap;
-  background: var(--brand-soft); color: var(--brand);
+
+.slide-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.slide-btn.remove { margin-left: auto; background: #fbeae7; color: #c0392b; }
+
+.slide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.slide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+
+.slide-btn.remove {
+  margin-left: auto;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .slide-btn:disabled { opacity: 0.3; }
 
 @media (max-width: 700px) {
   .slide-card { flex-basis: 78%; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .deck-track { scroll-behavior: auto; }
   .deck-card.ghost, .deck-pill, .deck-dot, .deck { transition: none; }

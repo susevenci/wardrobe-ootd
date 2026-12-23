@@ -11,6 +11,7 @@ import {
   keepMainSubject,
   removeBackgroundMask,
 } from '@/utils/image-cleanup'
+import BaseIcon from '@/components/BaseIcon.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -551,8 +552,13 @@ onBeforeUnmount(() => {
     <div v-if="open" class="cleanup-backdrop" @click.self="cancel">
       <div class="cleanup-dialog" role="dialog" aria-modal="true" :aria-label="title">
         <header class="cleanup-heading">
-          <h2 class="cleanup-title">{{ title }}</h2>
-          <button class="cleanup-close" type="button" aria-label="关闭" @click="cancel">×</button>
+          <div>
+            <span class="cleanup-eyebrow">ATELIER TOUCH-UP</span>
+            <h2 class="cleanup-title">{{ title }}</h2>
+          </div>
+          <button class="cleanup-close" type="button" aria-label="关闭" @click="cancel">
+            <BaseIcon name="close" size="18px" />
+          </button>
         </header>
 
         <div class="cleanup-toolbar">
@@ -602,7 +608,8 @@ onBeforeUnmount(() => {
             :disabled="cursor === 0"
             @click="undo"
           >
-            撤销
+            <BaseIcon name="arrow-left" size="14px" />
+            <span>撤销</span>
           </button>
           <button
             class="cleanup-history cleanup-redo"
@@ -610,7 +617,8 @@ onBeforeUnmount(() => {
             :disabled="cursor >= ops.length"
             @click="redo"
           >
-            重做
+            <span>重做</span>
+            <BaseIcon name="arrow-right" size="14px" />
           </button>
 
           <label class="cleanup-keep-main">
@@ -619,10 +627,12 @@ onBeforeUnmount(() => {
           </label>
 
           <button class="cleanup-action cleanup-auto" type="button" @click="runAuto">
-            重新自动去底
+            <BaseIcon name="magic-wand" size="14px" />
+            <span>重新自动去底</span>
           </button>
           <button class="cleanup-action cleanup-original" type="button" @click="restoreOriginal">
-            恢复原图
+            <BaseIcon name="refresh" size="14px" />
+            <span>恢复原图</span>
           </button>
         </div>
 
@@ -644,14 +654,18 @@ onBeforeUnmount(() => {
         <p v-else class="cleanup-message cleanup-status">{{ statusText }}</p>
 
         <footer class="cleanup-footer">
-          <button class="cleanup-cancel" type="button" @click="cancel">取消</button>
+          <button class="cleanup-cancel" type="button" @click="cancel">
+            <BaseIcon name="close" size="16px" />
+            <span>取消</span>
+          </button>
           <button
             class="cleanup-confirm"
             type="button"
             :disabled="!canConfirm"
             @click="confirm"
           >
-            {{ loading ? '处理中…' : '使用清理后的图片' }}
+            <BaseIcon :name="loading ? 'refresh' : 'check'" size="16px" :class="{ spin: loading }" />
+            <span>{{ loading ? '处理中…' : '使用清理后的图片' }}</span>
           </button>
         </footer>
       </div>
@@ -667,19 +681,21 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   padding: 12px;
-  background: rgba(30, 24, 20, 0.56);
-  backdrop-filter: blur(4px);
+  background: rgba(43, 33, 27, 0.5);
+  backdrop-filter: blur(6px);
+  animation: backdrop-in 180ms ease-out;
 }
 
 .cleanup-dialog {
-  width: min(760px, 100%);
+  width: min(780px, 100%);
   max-height: calc(100vh - 24px);
   overflow-y: auto;
-  padding: 18px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--line, #eae4dc);
-  border-radius: 20px;
-  box-shadow: 0 24px 64px rgba(28, 20, 14, 0.32);
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  animation: modal-in 280ms var(--ease-spring);
 }
 
 .cleanup-heading {
@@ -687,27 +703,42 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.cleanup-eyebrow {
+  display: inline-block;
+  font-family: var(--font-latin);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--brand);
 }
 
 .cleanup-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--ink, #2a2622);
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .cleanup-close {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
   padding: 0;
-  border: 1px solid var(--line, #eae4dc);
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
-  color: var(--muted, #7a736b);
-  font-size: 20px;
-  line-height: 1;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.cleanup-close:hover {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
 }
 
 .cleanup-toolbar {
@@ -717,19 +748,22 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin: 14px 0 12px;
   padding: 10px;
-  border: 1px solid var(--line, #eae4dc);
-  border-radius: 14px;
-  background: var(--bg, #faf8f5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
 
 .cleanup-tool,
 .cleanup-history,
 .cleanup-action {
-  padding: 6px 11px;
-  border: 1px solid var(--line, #eae4dc);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--ink, #2a2622);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-soft);
   font-size: 12.5px;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -742,9 +776,9 @@ onBeforeUnmount(() => {
 }
 
 .cleanup-tool.is-active {
-  border-color: var(--brand, #b6765a);
-  background: var(--brand, #b6765a);
-  color: #fff;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff8ee;
 }
 
 .cleanup-brush-field {
@@ -785,14 +819,14 @@ onBeforeUnmount(() => {
   place-items: center;
   min-height: 260px;
   padding: 12px;
-  border: 1px solid var(--line, #eae4dc);
-  border-radius: 16px;
-  background-color: #fff;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
   background-image:
-    linear-gradient(45deg, #eee 25%, transparent 25%),
-    linear-gradient(-45deg, #eee 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #eee 75%),
-    linear-gradient(-45deg, transparent 75%, #eee 75%);
+    linear-gradient(45deg, var(--surface-2) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--surface-2) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
@@ -833,29 +867,49 @@ onBeforeUnmount(() => {
 
 .cleanup-cancel,
 .cleanup-confirm {
-  padding: 8px 16px;
-  border: 1px solid var(--line, #eae4dc);
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
   font-size: 13px;
   font-weight: 600;
 }
 
 .cleanup-cancel {
-  background: var(--brand-soft, #f3e7df);
-  color: var(--brand, #b6765a);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+}
+
+.cleanup-cancel:hover {
+  border-color: var(--brand);
+  color: var(--brand-strong);
 }
 
 .cleanup-confirm {
-  border-color: var(--brand, #b6765a);
-  background: var(--brand, #b6765a);
-  color: #fff;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff8ee;
+}
+
+.cleanup-confirm:hover:not(:disabled) {
+  background: var(--brand-strong);
 }
 
 .cleanup-confirm:disabled {
-  border-color: var(--line, #eae4dc);
-  background: #e9e4de;
-  color: #9b938b;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted);
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cleanup-backdrop,
+  .cleanup-dialog {
+    animation: none;
+  }
 }
 
 @media (max-width: 600px) {

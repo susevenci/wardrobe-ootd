@@ -6,6 +6,7 @@ import { estimateGarment } from '@/utils/garment-estimate'
 import { compressImageFile } from '@/utils/image-compress'
 import { SLOTS, COLORS, COLOR_LABELS, SEASONS, OCCASIONS, LAYERS } from '@/constants'
 import ImageCleanupDialog from '@/components/ImageCleanupDialog.vue'
+import BaseIcon from '@/components/BaseIcon.vue'
 
 const emit = defineEmits(['saved', 'cancel'])
 
@@ -325,6 +326,7 @@ async function save() {
       @dragleave.prevent="dragging = false"
       @drop.prevent="onDrop"
     >
+      <span class="dz-icon"><BaseIcon name="upload" size="30px" /></span>
       <p class="dz-title">把衣服图片拖到这里，或点击选择（可多选）</p>
       <p class="dz-tip">支持一次选多张，每张 ≤5MB；会自动填好名称、颜色、部位等标签</p>
     </div>
@@ -356,8 +358,14 @@ async function save() {
           <option value="">层级</option>
           <option v-for="l in LAYERS" :key="l.value" :value="l.value">{{ l.label }}</option>
         </select>
-        <button type="button" class="ghost small" @click="applyAll">应用到全部</button>
-        <button type="button" class="ghost small" @click="pick">继续添加图片</button>
+        <button type="button" class="btn btn-soft btn-sm" @click="applyAll">
+          <BaseIcon name="check" size="15px" />
+          <span>应用到全部</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="pick">
+          <BaseIcon name="plus" size="15px" />
+          <span>继续添加图片</span>
+        </button>
       </div>
 
       <div class="batch-list">
@@ -398,8 +406,19 @@ async function save() {
             :disabled="saving || row.status === 'saved' || row.status === 'saving'"
             :aria-label="`清理「${row.name}」的图片`"
             @click="openRowCleanup(row)"
-          >清理</button>
-          <button type="button" class="remove-btn" title="移除" @click="removeRow(row)">×</button>
+          >
+            <BaseIcon name="magic-wand" size="14px" />
+            <span>清理</span>
+          </button>
+          <button
+            type="button"
+            class="remove-btn"
+            aria-label="移除该行"
+            title="移除"
+            @click="removeRow(row)"
+          >
+            <BaseIcon name="close" size="16px" />
+          </button>
         </div>
       </div>
     </template>
@@ -411,14 +430,18 @@ async function save() {
         共 {{ rows.length }} 件
         <template v-if="aiAvailable && aiEnabled && aiPendingCount"> · AI 识别中 {{ aiPendingCount }} 件</template>
       </span>
-      <button type="button" class="ghost" @click="emit('cancel')">取消</button>
+      <button type="button" class="btn btn-ghost" @click="emit('cancel')">
+        <BaseIcon name="close" size="16px" />
+        <span>取消</span>
+      </button>
       <button
         type="button"
-        class="primary"
+        class="btn"
         :disabled="saving || !rows.length || !pendingRows.length"
         @click="save"
       >
-        {{ saveLabel }}
+        <BaseIcon :name="saving ? 'refresh' : 'save'" size="16px" :class="{ spin: saving }" />
+        <span>{{ saveLabel }}</span>
       </button>
     </div>
 
@@ -432,65 +455,264 @@ async function save() {
 </template>
 
 <style scoped>
-.batch { display: flex; flex-direction: column; gap: 14px; }
-.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.batch-dropzone {
-  border: 1.5px dashed var(--brand); border-radius: 14px; background: var(--brand-soft);
-  padding: 22px 16px; text-align: center; cursor: pointer; transition: background 0.15s;
+.batch {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-.batch-dropzone.dragging { background: #ecd9cd; }
-.dz-title { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--ink); }
-.dz-tip { margin: 0; font-size: 12px; color: var(--muted); }
+
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.batch-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  border: 1.5px dashed var(--brand);
+  border-radius: var(--radius-lg);
+  background: var(--brand-soft);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--dur-base), transform var(--dur-base) var(--ease-out);
+}
+
+.batch-dropzone:hover,
+.batch-dropzone.dragging {
+  background: #ebd3c5;
+  transform: translateY(-2px);
+}
+
+.dz-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.dz-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dz-tip {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 .batch-toolbar {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
-.bulk-label { font-size: 12px; font-weight: 700; color: var(--muted); }
-.batch-toolbar select, .row-selects select, .name-input {
-  border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px;
-  padding: 7px 8px; color: var(--ink);
-}
-.ai-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--brand); cursor: pointer; padding: 0 4px; }
-.ai-toggle input { margin: 0; }
 
-.batch-list { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; padding-right: 2px; }
+.bulk-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.batch-toolbar select,
+.row-selects select,
+.name-input {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+  padding: 7px 9px;
+  color: var(--ink);
+}
+
+.batch-toolbar select:focus,
+.row-selects select:focus,
+.name-input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--focus-ring);
+}
+
+.ai-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.ai-toggle input {
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 50vh;
+  overflow: auto;
+  padding-right: 2px;
+}
+
 .batch-row {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px;
-  padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
-.thumb { width: 52px; aspect-ratio: 3/4; border-radius: 8px; background: var(--brand-soft); overflow: hidden; }
-.thumb-img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.row-fields { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.name-input { width: 100%; box-sizing: border-box; font-size: 14px; }
-.row-selects { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.thumb {
+  width: 52px;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.row-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+.row-selects {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .status-badge {
-  font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 999px;
-  background: var(--bg); color: var(--muted); white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
 }
-.status-badge.st-ai { background: #eef6ef; color: #3a6b45; }
-.status-badge.st-ai-failed { background: #fdf3e4; color: #a66a1f; }
-.status-badge.st-error { background: #fbeae7; color: #c0392b; white-space: normal; max-width: 180px; }
-.status-badge.st-saved { background: #eef6ef; color: #3a6b45; }
+
+.status-badge.st-ai,
+.status-badge.st-saved {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.status-badge.st-ai-failed {
+  background: var(--olive-soft);
+  color: var(--olive);
+}
+
+.status-badge.st-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  white-space: normal;
+  max-width: 180px;
+}
+
 .row-clean-btn {
-  background: var(--brand-soft); color: var(--brand); font-size: 12px;
-  padding: 6px 10px; white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-size: 12px;
+  white-space: nowrap;
 }
+
+.row-clean-btn:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+.row-clean-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .remove-btn {
-  border: 0; background: transparent; color: var(--muted); font-size: 18px;
-  width: 28px; height: 28px; border-radius: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 50%;
 }
-.remove-btn:hover { background: var(--bg); color: #c0392b; }
-.batch-empty-tip { text-align: center; color: var(--muted); font-size: 13px; margin: 4px 0; }
-.batch-footer { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
-.batch-count { margin-right: auto; font-size: 13px; color: var(--muted); }
-button { border: 0; border-radius: 9px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
-button.small { padding: 6px 10px; font-size: 12px; }
-.primary { background: var(--brand); color: #fff; }
-.ghost { background: var(--brand-soft); color: var(--brand); }
-button:disabled { opacity: 0.55; cursor: default; }
+
+.remove-btn:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.batch-empty-tip {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.batch-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.batch-count {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
-  .batch-row { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
+  .batch-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  }
+
   .thumb { grid-column: 1; grid-row: 1; }
   .row-fields { grid-column: 2; grid-row: 1; }
   .status-badge { grid-column: 2; grid-row: 2; justify-self: start; }

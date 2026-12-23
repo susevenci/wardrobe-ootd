@@ -47,3 +47,7 @@ backend/data/
 *.db
 *.db-wal
 *.db-shm
+
+# WorkBuddy project data & temporary asset staging
+.workbuddy-ai/
+_tmp_skill_export/
