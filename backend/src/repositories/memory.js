@@ -2,13 +2,13 @@
 const clone = (obj) => (obj ? { ...obj } : obj)
 
 export function createMemoryRepository() {
-  let state = { users: [], garments: [], outfits: [], items: [] }
+  let state = { users: [], garments: [], outfits: [], items: [], aiSettings: [] }
   let seq = { users: 0, garments: 0, outfits: 0, items: 0 }
   const id = (k) => ++seq[k]
 
   return {
     _reset() {
-      state = { users: [], garments: [], outfits: [], items: [] }
+      state = { users: [], garments: [], outfits: [], items: [], aiSettings: [] }
       seq = { users: 0, garments: 0, outfits: 0, items: 0 }
     },
     _state: () => state,
@@ -110,6 +110,23 @@ export function createMemoryRepository() {
         .filter((it) => it.outfit_id === outfitId)
         .map(clone)
         .sort((a, b) => SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot] || a.sort_order - b.sort_order)
+    },
+
+    // ---- ai_settings ----
+    async getAiSetting(userId) {
+      return clone(state.aiSettings.find((s) => s.user_id === userId))
+    },
+    async saveAiSetting(userId, { base_url, api_key, model }) {
+      const row = { user_id: userId, base_url, api_key, model, updated_at: new Date() }
+      const idx = state.aiSettings.findIndex((s) => s.user_id === userId)
+      if (idx >= 0) state.aiSettings[idx] = row
+      else state.aiSettings.push(row)
+      return clone(row)
+    },
+    async deleteAiSetting(userId) {
+      const before = state.aiSettings.length
+      state.aiSettings = state.aiSettings.filter((s) => s.user_id !== userId)
+      return before - state.aiSettings.length
     }
   }
 }

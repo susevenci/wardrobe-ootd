@@ -1,6 +1,48 @@
 import { badRequest, forbidden, notFound } from '../middlewares/error.js'
 
 const SLOTS = ['top', 'bottom', 'shoes', 'accessory']
+const LAYOUT_RANGE = {
+  x: [0, 750],
+  y: [0, 1000],
+  scale: [0.2, 3],
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object') return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+// 校验并裁剪为白名单键 { x, y, scale, flipH }；null/缺省返回 null
+function sanitizeLayout(raw) {
+  if (raw == null) return null
+  if (!isPlainObject(raw)) throw badRequest('layout 不合法')
+  for (const key of ['x', 'y', 'scale']) {
+    const [min, max] = LAYOUT_RANGE[key]
+    const value = raw[key]
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+      throw badRequest('layout 不合法')
+    }
+  }
+  const flipH = raw.flipH === undefined ? false : raw.flipH
+  if (typeof flipH !== 'boolean') throw badRequest('layout 不合法')
+  return { x: raw.x, y: raw.y, scale: raw.scale, flipH }
+}
+
+function parseLayout(raw) {
+  if (typeof raw !== 'string' || raw === '') return null
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  try {
+    return sanitizeLayout(parsed)
+  } catch {
+    return null
+  }
+}
 
 // 把 outfit_items 行与衣服信息组装成前端需要的 item
 function decorate(items, garments) {
@@ -16,6 +58,7 @@ function decorate(items, garments) {
       image_url: garment?.image_url,
       color: garment?.color,
       layer: garment?.layer,
+      layout: parseLayout(it.layout_json),
     }
   })
 }
@@ -27,17 +70,22 @@ export function createOutfitService(repo) {
       if (!SLOTS.includes(it.slot)) throw badRequest('部位不合法')
       if (!Number.isInteger(it.garmentId)) throw badRequest('garmentId 不合法')
       if (!Number.isInteger(it.sortOrder) || it.sortOrder < 0) throw badRequest('sortOrder 不合法')
+      sanitizeLayout(it.layout)
       const garment = await repo.findGarment(it.garmentId)
       if (!garment) throw notFound('衣服不存在')
       if (garment.user_id !== userId) throw forbidden('不能搭配他人的衣服')
     }
   }
 
-  const toRepoItems = (items) => items.map((it) => ({
-    garment_id: it.garmentId,
-    slot: it.slot,
-    sort_order: it.sortOrder,
-  }))
+  const toRepoItems = (items) => items.map((it) => {
+    const layout = sanitizeLayout(it.layout)
+    return {
+      garment_id: it.garmentId,
+      slot: it.slot,
+      sort_order: it.sortOrder,
+      layout_json: layout ? JSON.stringify(layout) : null,
+    }
+  })
 
   const detail = async (outfit) => {
     const rows = await repo.listItems(outfit.id)

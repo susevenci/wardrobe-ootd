@@ -41,3 +41,13 @@ pnpm-debug.log*
 *.timestamp-*-*.mjs
 .vitest-cache/
 **/.vitest-cache/
+
+# Local SQLite database
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# WorkBuddy project data & temporary asset staging
+.workbuddy-ai/
+_tmp_skill_export/

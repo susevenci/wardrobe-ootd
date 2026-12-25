@@ -50,17 +50,25 @@ Final Project/
 ├── frontend/     Vue3 + Vite 工程（脚手架生成）
 │   └── src/
 │       ├── views/        登录/注册、衣柜、搭配板、推荐、我的搭配
-│       ├── components/   GarmentCard/GarmentForm/OutfitBoard/RecommendationList
+│       ├── components/   GarmentCard/GarmentForm/OutfitBoard/OutfitStage/ImageCleanupDialog/RecommendationList
+│       ├── utils/        outfit-layout（自动排版与布局规范化）/ image-cleanup（去底、主体保留与遮罩编辑）/ outfit-compose / garment-estimate
 │       ├── stores/       auth / garments / outfits
 │       ├── api/          axios 实例与各资源封装
 │       └── router/       路由与守卫
 ├── backend/      Express 工程
 │   ├── src/{routes,controllers,services,middlewares,db}/**
-│   ├── sql/              建表脚本 + 初始化数据
+│   ├── sql/              建表脚本 init.sql + 已有库迁移脚本 migrate-*.sql + 初始化数据 seed.js
 │   └── uploads/          图片（gitignore）
 ├── .env.example
 └── README.md
 ```
+
+核心模块职责补充（2026-12-21 局部重构）：
+
+- `frontend/src/utils/outfit-layout.js`：虚拟坐标系（750×1000）布局纯函数，含 `autoLayoutForSlot` 自动排版、`normalizeLayout` / `clampLayout` 合法性校验与边界夹取、`resolveBoardItems` 解析绘制列表与层级。
+- `frontend/src/utils/image-cleanup.js`：图片清理纯函数，含 `removeBackgroundMask` 边缘泛洪去底、`keepMainSubject` 剔除零散文字/水印、`foregroundBBox` 裁剪与手动橡皮擦/恢复/框选遮罩重放。
+- `frontend/src/components/OutfitStage.vue`：可交互自由搭配画布，每件衣物为独立图层，支持选中、拖动、缩放、左右翻转、调序、重置位置与删除，并导出与画布布局一致的整套 PNG。
+- `frontend/src/components/ImageCleanupDialog.vue`：图片清理工作台弹窗（单件添加/编辑、批量审核台共用），提供自动去底、手动擦除/恢复/框选、撤销/重做，确认后输出透明底 PNG `File`。
 
 ## 4. 数据库设计
 
@@ -118,6 +126,7 @@ outfits 1───N outfit_items N───1 garments
 | garment_id | INT FK→garments.id | 引用衣服 |
 | slot | ENUM('top','bottom','shoes','accessory') | 所在部位 |
 | sort_order | INT | 层序，越大越靠外/上层 |
+| layout_json | TEXT NULL | 该搭配项的自由画布布局 JSON（`{ x, y, scale, flipH }`）；`NULL` 表示按自动排版渲染，旧数据兼容 |
 
 ### 4.3 索引
 

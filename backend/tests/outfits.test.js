@@ -30,7 +30,10 @@ describe('搭配接口', () => {
   const save = (t, items, name = '冬季通勤') =>
     auth(t)(request(app).post('/api/outfits').send({
       name, season: 'winter', occasion: 'work',
-      items: items.map(({ garmentId, slot, sortOrder }) => ({ garmentId, slot, sortOrder })),
+      items: items.map((item) => ({
+        garmentId: item.garmentId, slot: item.slot, sortOrder: item.sortOrder,
+        ...('layout' in item ? { layout: item.layout } : {}),
+      })),
     }))
 
   it('保存叠穿搭配：同部位多层按 sort_order 记录', async () => {
@@ -103,5 +106,47 @@ describe('搭配接口', () => {
   it('未登录访问搭配返回 401', async () => {
     const res = await request(app).get('/api/outfits')
     expect(res.status).toBe(401)
+  })
+
+  it('保存搭配带 layout 并原样返回；未传 layout 时返回 null', async () => {
+    const res = await auth(token)(request(app).post('/api/outfits').send({
+      name: '带布局', season: 'all', occasion: 'all',
+      items: [
+        { garmentId: g1.id, slot: 'top', sortOrder: 0, layout: { x: 300, y: 280, scale: 0.8, flipH: true } },
+        { garmentId: g2.id, slot: 'top', sortOrder: 1 },
+      ],
+    }))
+    expect(res.status).toBe(201)
+    const items = res.body.data.items
+    expect(items[0].layout).toEqual({ x: 300, y: 280, scale: 0.8, flipH: true })
+    expect(items[1].layout).toBeNull()
+    const detail = await auth(token)(request(app).get(`/api/outfits/${res.body.data.id}`))
+    expect(detail.body.data.items[0].layout).toEqual({ x: 300, y: 280, scale: 0.8, flipH: true })
+  })
+
+  it('编辑搭配可覆盖与清空 layout', async () => {
+    const saved = await save(token, [{ garmentId: g1.id, slot: 'top', sortOrder: 0 }])
+    const id = saved.body.data.id
+    const put = (layout) => auth(token)(request(app).put(`/api/outfits/${id}`).send({
+      name: '改', season: 'all', occasion: 'all',
+      items: [{ garmentId: g1.id, slot: 'top', sortOrder: 0, layout }],
+    }))
+    const withLayout = await put({ x: 400, y: 300, scale: 1.2, flipH: false })
+    expect(withLayout.body.data.items[0].layout).toEqual({ x: 400, y: 300, scale: 1.2, flipH: false })
+    const cleared = await put(null)
+    expect(cleared.body.data.items[0].layout).toBeNull()
+  })
+
+  it('非法 layout 返回 400', async () => {
+    for (const layout of [
+      { x: 800, y: 290, scale: 1, flipH: false },
+      { x: 375, y: 290, scale: 0.1, flipH: false },
+      { x: '375', y: 290, scale: 1, flipH: false },
+      { x: 375, y: 290, scale: 1, flipH: 'yes' },
+      'bad',
+    ]) {
+      const res = await save(token, [{ garmentId: g1.id, slot: 'top', sortOrder: 0, layout }])
+      expect(res.status).toBe(400)
+    }
   })
 })

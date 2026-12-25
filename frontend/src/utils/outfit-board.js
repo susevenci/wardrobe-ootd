@@ -1,4 +1,5 @@
 // 搭配板纯逻辑：层栈操作与序列化。与 UI 解耦，便于单测。
+import { normalizeLayout, clampLayout } from '@/utils/outfit-layout'
 
 export const SLOTS = ['top', 'bottom', 'shoes', 'accessory']
 
@@ -27,12 +28,12 @@ export function moveInSlot(board, slot, from, to) {
   return { ...board, [slot]: next }
 }
 
-// 序列化为后端 items：sort_order = 数组索引（越大越靠外/上层）
+// 序列化为后端 items：sort_order = 数组索引（越大越靠外/上层），layout 非法存 null
 export function serialize(board) {
   const items = []
   for (const slot of SLOTS) {
     board[slot].forEach((g, index) => {
-      items.push({ garmentId: g.id, slot, sortOrder: index })
+      items.push({ garmentId: g.id, slot, sortOrder: index, layout: normalizeLayout(g.layout) })
     })
   }
   return items
@@ -50,9 +51,56 @@ export function deserialize(items) {
       image_url: it.image_url,
       color: it.color,
       layer: it.layer,
+      layout: normalizeLayout(it.layout),
     })
   }
   return board
+}
+
+// 不可变更新：设置指定 item 的 layout（clamp 到合法范围）；slot/item 不存在返回原 board
+export function setItemLayout(board, slot, garmentId, layout) {
+  if (!SLOTS.includes(slot)) return board
+  const idx = board[slot].findIndex((g) => g.id === garmentId)
+  if (idx === -1) return board
+  const next = [...board[slot]]
+  next[idx] = { ...next[idx], layout: clampLayout(layout) }
+  return { ...board, [slot]: next }
+}
+
+function withoutLayout(item) {
+  const next = { ...item }
+  delete next.layout
+  return next
+}
+
+// 不可变更新：移除指定 item 的 layout 属性（保留其他属性）；不存在返回原 board
+export function clearItemLayout(board, slot, garmentId) {
+  if (!SLOTS.includes(slot)) return board
+  const idx = board[slot].findIndex((g) => g.id === garmentId)
+  if (idx === -1) return board
+  const next = [...board[slot]]
+  next[idx] = withoutLayout(next[idx])
+  return { ...board, [slot]: next }
+}
+
+// 不可变更新：移除所有 item 的 layout 属性
+export function clearAllLayouts(board) {
+  const next = {}
+  for (const slot of SLOTS) {
+    next[slot] = board[slot].map(withoutLayout)
+  }
+  return next
+}
+
+// garment.slot 合法时切换加入/移出（缺省为 top）；非法返回原 board
+export function toggleGarmentInSlot(board, garment) {
+  if (!garment) return board
+  const slot = garment.slot || 'top'
+  if (!SLOTS.includes(slot)) return board
+  if (board[slot].some((g) => g.id === garment.id)) {
+    return removeFromSlot(board, slot, garment.id)
+  }
+  return addToSlot(board, slot, garment)
 }
 
 export function countItems(board) {
